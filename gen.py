@@ -132,6 +132,13 @@ def build_prompt(project, cfg: dict, ctx: dict, style_text: str, n_words: int, n
                      + ('You may say which product you would pick for which need, only tied to a hands_on_note.' if project.pick_ok else
                         'Do NOT pick a winner; say which kind of buyer each product suits. Words like better, best, wins, beats are not allowed.')
                      + '\n- "product" is "1", "2" or "3" for a line about ONE product (its own product_N section always uses that number) and "all" otherwise.')
+    if cfg.get("length") == "shorts" and project.kind == "single":
+        sections = ("Shorts structure: hook (1-2 punchy lines naming the viewer's problem), overview (one concise line naming the product and its purpose), "
+                    "features (2-3 short lines, each tied to a supplied fact), limits (one honest caveat if supplied), verdict (one direct buyer-fit line). "
+                    "Skip long context, greetings, subscribe requests and sign-offs.")
+    elif cfg.get("length") == "shorts" and project.kind == "compare":
+        sections = ("Shorts structure: hook (one buyer question), then product_1, product_2 and product_3 (one short, distinct fact-backed line for each product), "
+                    "then verdict (one concise buyer-fit summary). Skip long context and head-to-head claims unless the same fact exists for every product.")
     if project.conf.get("shorts_source_kind") == "list":
         sections = ("Shorts list structure: hook (one sharp buyer question), then product_1, product_2 and product_3 "
                     "(one concise line per pick, in the supplied presentation order), then verdict (one line tying the three picks to different buyer needs). "
