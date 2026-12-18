@@ -170,7 +170,7 @@ def load_project(root: Path, name: str) -> Project:
     kw = keywords_of(conf.get("keywords")) or keywords_of([k for s in subs for k in s.facts["keywords"]])[:12]
     facts = {
         "asin": name,
-        "product_name": conf.get("title") or (("Top 3 " + str(subs[0].facts.get("category", "")) + " picks").strip() if list_mode else " vs ".join(labels)),
+        "product_name": ("Top 3 " + str(subs[0].facts.get("category", "")) + " picks").strip() if list_mode else (conf.get("title") or " vs ".join(labels)),
         "category": conf.get("category") or subs[0].facts.get("category", ""),
         "audience": conf.get("audience") or subs[0].facts.get("audience", ""),
         "compare_points": as_list(conf.get("compare_points")),
