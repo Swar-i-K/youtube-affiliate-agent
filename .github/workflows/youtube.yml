@@ -96,7 +96,8 @@ jobs:
                           match = re.match(r"\s*-\s*([A-Za-z0-9_-]{3,40})", clean)
                       if match:
                           ids.append(match.group(1))
-              if config_name == "list.yaml" and len(ids) > 3:
+              if config_name == "list.yaml":
+                  ids = ids[:3]
                   ids = ids[:3]
               paths.extend(f"projects/{asin}/**" for asin in ids)
               break
@@ -126,7 +127,7 @@ jobs:
               ids, in_products, order = [], False, "countdown"
               for line in lines:
                   if re.match(r"^order\s*:", line):
-                      order = line.split(":", 1)[1].strip().strip("\\"'").lower()
+                      order = line.split(":", 1)[1].strip().lower().replace(chr(34), "").replace(chr(39), "")
                   if re.match(r"^products\s*:", line):
                       in_products = True
                       continue
@@ -139,8 +140,8 @@ jobs:
                           match = re.match(r"\s*-\s*([A-Za-z0-9_-]{3,40})", clean)
                       if match:
                           ids.append(match.group(1))
-              if config_name == "list.yaml" and len(ids) > 3:
-                  ids = ids[-3:] if order == "countdown" else ids[:3]
+              if config_name == "list.yaml":
+                  ids = ids[:3]
               for asin in ids:
                   product = src / asin
                   if not product.is_dir():
