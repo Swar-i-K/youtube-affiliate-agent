@@ -1,64 +1,83 @@
-# YouTube Affiliate Agent ($0)
+# YouTube Shorts Agent
 
-Writes the **voice-over `script.md`** for your video agent, plus the YouTube **title, description intro, tags, hashtags**, **comparison points**,
-a **recommendation** and a **shot list**. It never uploads, renders or spends anything.
+Turns one existing project in `Swar-i-K/amazon-video-agent` into a ready-to-review vertical YouTube Short. It generates a short, fact-checked narration and upload package, hands the script to the video agent, and starts its render workflow.
 
-## How it connects to your video agent
-Both agents read the **same input files**. You copy files, nothing runs automatically.
-```
-research agent  ->  video_agent/projects/<ASIN>/facts.yaml (skeleton)  ->  you fill in your own notes + affiliate link
-                                      |                                          |
-                          this agent (projects/ folder)  <---- copy the same facts.yaml / compare.yaml
-                                      |
-                      output/<ASIN>/script.md  ->  copy to the VIDEO agent repo as projects/<ASIN>/script.md  ->  run its RENDER step
-```
-`script.md` follows the video agent's own layout exactly (title/intro/tags/angle header, `## section` order, `[id] text | callout | assets | p:` lines).
-The test suite writes the file, reads it back with the **video agent's own code** (`md_to_script`, `assemble`, `script_to_md`, `check_text`) and checks that the layout is identical
-and no line breaks its content rules.
+## What it does
 
-## Setup (once)
-1. Put these files in the root of a GitHub repo and add the secret `GROQ_API_KEY` (Settings -> Secrets and variables -> **Actions**).
-2. Copy your finished project folders into `projects/`:
-   - single product: `projects/<ASIN>/facts.yaml`
-   - comparison: `projects/<NAME>/compare.yaml` **and** each product's `projects/<ASIN>/facts.yaml`
-   - optional: `projects/<ASIN>/footage.csv` with columns `file,description`. List **every** photo/clip in that product's `assets/` folder in the video agent
-     (ids A01, A02... are given by sorted file name, exactly like the video agent does, so the list must be complete). Without it, `assets:` stays empty and the shot list tells you what to film.
-3. Run **Actions -> YouTube Affiliate Agent**. Pick `project` (a folder name or `all`) and `length`.
+1. You enter one project folder name from `amazon-video-agent/projects/` in the workflow.
+2. The agent fetches that project's facts and only its required LFS media.
+3. It generates a Shorts script using the project's existing facts, keywords and footage descriptions. It does not invent product features, specs, personal testing or rankings.
+4. It creates a title, description intro, a small set of tags, relevant hashtags, a shot list and a review brief.
+5. It commits the script as `projects/<PROJECT>/shorts_script.md` in the video-agent repository, then dispatches the video agent to render it in vertical 9:16 format.
+6. The video agent produces the MP4, a portrait thumbnail PNG, burned-in captions, an SRT caption file, description text and a review checklist.
 
-## Length: choose the same in the video agent
-The video agent refuses scripts outside its length window. Your reference voice-over is ad-length (about 2-3 minutes), so the default is **short** (about 3 minutes,
-the video agent's 1.5-4.8 minute window). Choose **short** in the video agent's workflow too. With `auto`, a single product targets about 5 minutes and a comparison about 7.5.
-If the script ends up too short, `video_brief.md` says how many words to add (add facts or hands_on_notes and rerun).
+The existing long-form `script.md` is not overwritten. Shorts scripts are stored separately as `shorts_script.md`.
 
-## Files (`output/<NAME>/`)
-| File | Use |
-|---|---|
-| `script.md` | **Copy to the video agent** as `projects/<NAME>/script.md`. No asterisks, no markdown, no disclosure line, no sign-off (the video agent adds those) |
-| `script_keywords_marked.md` | Same script with `*keywords*` marked like your reference voice-over. **For your review only**: the voice and captions would read the asterisks, so never give this one to the video agent |
-| `youtube_upload.md` | Title, description intro, tags, hashtags. Use the video agent's `description.txt` as the base (its first line is the affiliate disclosure), then add the hashtags |
-| `shot_list.csv` / `.md` | For each line: what viewers should see, which footage covers it, or "film this" |
-| `video_brief.md` | Keyword placement, comparison points or benefits, recommendation, lines that need your eyes, removed lines |
-| `script.json` | Everything, machine-readable |
-`output/summary.csv` lists every project with its status. A project with unfinished facts gets `NOT_READY.md` listing what to fix.
+## YouTube Shorts defaults
 
-## What keeps it accurate
-- **Facts only.** The model gets your `facts.yaml` and nothing else. Numbers must appear in the facts (for a comparison: in THAT product's facts, so one product's number can never land on the other). Brand claims are attributed ("the brand says", "it's designed to").
-- **First person only with `hands_on_notes`.** "I" and "my" lines are removed when there are none. "We / our" is never allowed: you are not the brand.
-- **Keywords must be backed by the facts.** A keyword the facts do not support (for example "waterproof" when no fact says so) stays out of the title, narration, tags and hashtags, and is listed in `youtube_upload.md`.
-  The primary keyword goes in the title, in at least 2 lines and within the first 5 lines; secondary keywords once or twice each. Placement is reported, not guessed.
-- **The video agent's own content rules** (prices, star ratings, review quotes, promo words, other retailers, health claims) are copied word for word. A line that breaks one gets one repair round, then is removed.
-- **Winners:** only when every product has 3+ hands_on_notes, same as the video agent.
-- **Enthusiasm** comes from energy and short punchy lines like your example, with at most 2 exclamation marks (`voice.max_exclamations`). Your example is used for rhythm and tone only; none of its product claims are reused.
+- **Frame:** 1080 × 1920 (9:16 vertical).
+- **Target duration:** about 35–55 seconds. This is an editorial target, not a YouTube minimum.
+- **Hard workflow window:** 15–57 seconds to leave room below YouTube's 3-minute maximum and keep the first release short.
+- **Captions:** burned into the video plus a timed `.srt` file.
+- **Thumbnail:** generated as a 9:16 PNG. YouTube's custom Shorts thumbnail upload is still account/feature dependent; if it is not available on your channel, choose a strong frame from the Short in the YouTube mobile app.
+- **Title:** generated under 70 characters (YouTube allows up to 100).
+- **Description:** first lines explain the video; affiliate disclosure and product links are supplied by the video agent.
+- **Tags:** a concise relevant set. YouTube says tags play a minimal discovery role except for common misspellings, so title and description take priority.
+- **Hashtags:** normally 3–5 relevant hashtags, not a large block.
 
-## Honest limits
-- It cannot see your footage. It matches lines only to the files you list in `footage.csv`, and says so in the shot list when nothing matches.
-- Narration quality depends on how many real facts you supply. With fewer than about 8 facts the script stays short or generic, and the report says so.
-- List videos ("Top N") are not supported yet: single product and comparison only.
-- The video agent's own script step would overwrite your `script.md`. Do not run it with force after copying this file; run only the render step.
-- The video agent is being fixed by another AI. This agent only writes the script; it does not depend on the video agent's render code, but if its format changes, `rules.py` (content rules) and `exporters.py` (script layout) must follow.
-- Groq's free tier is rate limited; the agent waits and retries. If a request is rejected as too large, lower `llm.max_tokens` or use `length: short`.
-- Upload, description disclosure and the final review checklist stay with the video agent and with you.
+## Affiliate-link limitation
 
-## Tests
-`python tests/test_offline.py` (no network or API key). The model is faked, including deliberately bad lines, so they prove the checks, repair and export logic and the compatibility with
-your video agent's code (when its folder is next to this one), not the quality of real Groq narration. The first real run is the live test.
+YouTube does **not** make URLs in Shorts descriptions or Shorts comments clickable. The description still contains the affiliate links and disclosure for transparency, but the spoken/on-screen CTA directs viewers to the channel profile link. Add your affiliate landing page or product-links page to the channel profile. You can also attach a related public or unlisted long-form video to a Short where YouTube Studio offers that option.
+
+Do not tell viewers that a URL in the Shorts description or comments is clickable.
+
+## One-time setup
+
+### Required secrets in this repository
+
+In `youtube-affiliate-agent` → Settings → Secrets and variables → Actions, add:
+
+- `GROQ_API_KEY`: the key used by this agent to write the script.
+- `VIDEO_AGENT_TOKEN`: a GitHub fine-grained personal access token that can access **only** `Swar-i-K/amazon-video-agent`, with:
+  - Contents: Read and write
+  - Actions: Read and write
+
+The token is needed because this workflow commits `shorts_script.md` to the video-agent repository and dispatches its render workflow. Do not put the token in a YAML file or commit it.
+
+The voice/render API keys remain in the **amazon-video-agent** repository secrets; this workflow does not copy or expose them.
+
+## Run it
+
+1. Open the **Actions** tab in `youtube-affiliate-agent`.
+2. Select **YouTube Shorts Agent** → **Run workflow**.
+3. Enter the exact project folder name from `amazon-video-agent/projects/` (for example an ASIN or a comparison/list folder).
+4. Choose the visual template and voice.
+5. Run the workflow.
+
+The workflow's artifact contains the script, title/description/tags/hashtags, shot list and checks. The workflow summary links to the separate video-agent render run; download the finished MP4 and supporting files from that run's artifact.
+
+### Project types
+
+- Single-product folders are supported.
+- Comparison folders are supported.
+- Top-N list folders are supported by selecting the three highest-ranked entries for a short cut. The long-form list remains unchanged; the Shorts brief identifies the selected picks.
+
+If a project is blocked because its facts are incomplete, fix the source `facts.yaml` / `compare.yaml` / `list.yaml` in the video-agent repository and rerun.
+
+## Quality and safety rules
+
+- Product facts come only from the selected project's facts files.
+- Brand claims remain attributed; first-person statements require supplied hands-on notes.
+- No invented prices, ratings, review counts, popularity claims, test results or unsupported product promises.
+- A Top-N Short spotlights three products rather than trying to cram a 6–10 product list into under a minute.
+- The final MP4 and metadata are generated for human review; this agent does not publish to YouTube automatically.
+
+## References
+
+- YouTube Shorts duration and aspect ratio: https://support.google.com/youtube/answer/15424877
+- Upload Shorts: https://support.google.com/youtube/answer/12779649
+- Shorts thumbnail options: https://support.google.com/youtube/answer/72431
+- Captions and subtitles: https://support.google.com/youtube/answer/2734796
+- Hashtags: https://support.google.com/youtube/answer/6390658
+- Video tags: https://support.google.com/youtube/answer/146402
+- Shorts link behavior: https://support.google.com/youtube/answer/13748639
