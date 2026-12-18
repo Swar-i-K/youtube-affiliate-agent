@@ -69,7 +69,28 @@ jobs:
           test -d "video-agent/projects/$PROJECT" || { echo "::error::No project folder video-agent/projects/$PROJECT"; exit 1; }
           cd video-agent
           git lfs install --local
-          git lfs pull --include="projects/$PROJECT/**" --exclude=""
+          INCLUDES="$(python - "$PROJECT" <<'PY'
+          import sys, yaml
+          from pathlib import Path
+          name = sys.argv[1]
+          folder = Path("projects") / name
+          paths = [f"projects/{name}/**"]
+          for config_name in ("compare.yaml", "list.yaml"):
+              cfg = folder / config_name
+              if cfg.exists():
+                  data = yaml.safe_load(cfg.read_text(encoding="utf-8")) or {}
+                  products = data.get("products", [])
+                  ids = [str((x.get("id") or x.get("asin")) if isinstance(x, dict) else x).strip() for x in products]
+                  if config_name == "list.yaml" and len(ids) > 3 and str(data.get("order", "countdown")).lower() == "countdown":
+                      ids = ids[-3:]
+                  elif config_name == "list.yaml":
+                      ids = ids[:3]
+                  paths.extend(f"projects/{asin}/**" for asin in ids)
+                  break
+          print(",".join(paths))
+          PY
+          )"
+          git lfs pull --include="$INCLUDES" --exclude=""
           cd ..
           echo "PROJECT=$PROJECT" >> "$GITHUB_ENV"
 
