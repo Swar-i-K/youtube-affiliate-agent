@@ -234,6 +234,7 @@ jobs:
               env.write("VIDEO_PROJECT=" + video_name + "\n")
               env.write("VIDEO_SCRIPT_PATH=" + script_rel + "\n")
           PY
+          source "$GITHUB_ENV"
           cd video-agent
           git config user.name "youtube-shorts-agent"
           git config user.email "youtube-shorts-agent@users.noreply.github.com"
