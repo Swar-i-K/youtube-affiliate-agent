@@ -251,13 +251,17 @@ def test_unfinished_skeleton_is_blocked():
     assert s["results"][0]["status"] == "blocked" and "no facts" in s["results"][0]["detail"]
 
 
-def test_list_project_is_refused():
+def test_list_project_selects_top_three_in_countdown_order():
     root = make_repo(with_compare=False)
+    third = FACTS_A.replace("B0TEST0001", "B0TEST0003").replace("FrostGuard", "ClearDraft").replace("https://amzn.to/abc123", "https://amzn.to/ghi789")
+    (root / "projects" / "B0TEST0003").mkdir()
+    (root / "projects" / "B0TEST0003" / "facts.yaml").write_text(third)
     d = root / "projects" / "TOP-LIST"
     d.mkdir()
-    (d / "list.yaml").write_text("products: [B0TEST0001]\n")
-    s, _ = run_proj(root, "TOP-LIST", FakeLLM())
-    assert s["results"][0]["status"] == "failed" and "list project" in s["results"][0]["detail"]
+    (d / "list.yaml").write_text("products: [B0TEST0001, B0TEST0002, B0TEST0003]\norder: countdown\n")
+    p = proj.load_project(root, "TOP-LIST")
+    assert p.conf["shorts_source_kind"] == "list"
+    assert [x.name for x in p.products] == ["B0TEST0003", "B0TEST0002", "B0TEST0001"]
 
 
 # ------------------------------------------------------------------ single product script
