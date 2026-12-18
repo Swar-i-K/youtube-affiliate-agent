@@ -97,7 +97,7 @@ jobs:
                       if match:
                           ids.append(match.group(1))
               if config_name == "list.yaml" and len(ids) > 3:
-                  ids = ids[-3:] if order == "countdown" else ids[:3]
+                  ids = ids[:3]
               paths.extend(f"projects/{asin}/**" for asin in ids)
               break
           print(",".join(paths))
@@ -185,7 +185,9 @@ jobs:
               data = yaml.safe_load(list_file.read_text(encoding="utf-8")) or {}
               products = data.get("products", [])
               order = str(data.get("order", "countdown")).lower()
-              chosen = products[-3:] if order == "countdown" else products[:3]
+              chosen = products[:3]
+              if order == "countdown":
+                  chosen = list(reversed(chosen))
               video_name = "SHORTS-" + hashlib.sha1(name.encode()).hexdigest()[:10].upper()
               target = repo / video_name
               target.mkdir(parents=True, exist_ok=True)
