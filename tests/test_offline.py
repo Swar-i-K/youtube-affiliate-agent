@@ -273,6 +273,12 @@ def test_link_amazon_affiliate_url_is_accepted():
     assert not errors
 
 
+def test_shorts_tags_respect_youtube_500_character_limit():
+    tags = [f"keyword{i:02d}" + "x" * 30 for i in range(12)]
+    cleaned = gen.clean_tags(tags, {"unusable": [], "usable": []})
+    assert len(", ".join(cleaned)) <= 500
+
+
 def test_shorts_preset_targets_sub_minute_script():
     cfg = main.load_config()
     p = proj.load_project(make_repo(with_compare=False), "B0TEST0001")
