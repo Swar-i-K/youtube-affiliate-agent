@@ -109,7 +109,12 @@ jobs:
               cfg = selected / config_name
               if cfg.exists():
                   data = yaml.safe_load(cfg.read_text(encoding="utf-8")) or {}
-                  for item in data.get("products", []):
+                  items = data.get("products", [])
+                  if config_name == "list.yaml" and len(items) > 3 and str(data.get("order", "countdown")).lower() == "countdown":
+                      items = items[-3:]
+                  elif config_name == "list.yaml":
+                      items = items[:3]
+                  for item in items:
                       asin = str((item.get("id") or item.get("asin")) if isinstance(item, dict) else item).strip()
                       product = src / asin
                       if not product.is_dir():
@@ -151,7 +156,7 @@ jobs:
           git push origin HEAD:main
           gh workflow run make-video.yml --repo Swar-i-K/amazon-video-agent --ref main \
             -f asin="$PROJECT" -f mode=render -f length=shorts -f template="$TEMPLATE" \
-            -f voice="$VOICE" -f shorts_format=true
+            -f voice="$VOICE" -f shorts_format=true -f shorts_script=true
           sleep 5
           RUN_JSON="$(gh run list --repo Swar-i-K/amazon-video-agent --workflow make-video.yml --limit 1 --json databaseId,url,status)"
           echo "$RUN_JSON" > ../output/video_agent_run.json
