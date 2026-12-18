@@ -8,10 +8,10 @@ Turns one existing project in `Swar-i-K/amazon-video-agent` into a ready-to-revi
 2. The agent fetches that project's facts and only its required LFS media.
 3. It generates a Shorts script using the project's existing facts, keywords and footage descriptions. It does not invent product features, specs, personal testing or rankings.
 4. It creates a title, description intro, a small set of tags, relevant hashtags, a shot list and a review brief.
-5. It commits the script as `projects/<PROJECT>/shorts_script.md` in the video-agent repository, then dispatches the video agent to render it in vertical 9:16 format.
+5. It commits the script to a unique `shorts_scripts/<run-id>.md` path in the video-agent repository, then dispatches the video agent to render that exact file in vertical 9:16 format.
 6. The video agent produces the MP4, a portrait thumbnail PNG, burned-in captions, an SRT caption file, description text and a review checklist.
 
-The existing long-form `script.md` is not overwritten. Shorts scripts are stored separately as `shorts_script.md`.
+The existing long-form `script.md` is never overwritten. Each run gets its own uniquely named Shorts script file, so concurrent or repeated renders cannot pick up another run’s script.
 
 ## YouTube Shorts defaults
 
