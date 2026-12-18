@@ -56,6 +56,7 @@ jobs:
     timeout-minutes: 30
     env:
       PROJECT: ${{ inputs.project }}
+      SHORTS_RUN_ID: ${{ github.run_id }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       VIDEO_AGENT_TOKEN: ${{ secrets.VIDEO_AGENT_TOKEN }}
       GH_TOKEN: ${{ secrets.VIDEO_AGENT_TOKEN }}
@@ -201,6 +202,7 @@ jobs:
           import hashlib, os, shutil, yaml
           from pathlib import Path
           name = os.environ["PROJECT"]
+          run_id = os.environ["SHORTS_RUN_ID"]
           repo = Path("video-agent/projects")
           source = repo / name
           video_name = name
@@ -212,7 +214,8 @@ jobs:
               chosen = products[:3]
               if order == "countdown":
                   chosen = list(reversed(chosen))
-              video_name = "SHORTS-" + hashlib.sha1(name.encode()).hexdigest()[:10].upper()
+              suffix = hashlib.sha1((name + ":" + run_id).encode()).hexdigest()[:10].upper()
+              video_name = "SHORTS-" + suffix
               target = repo / video_name
               target.mkdir(parents=True, exist_ok=True)
               compare = {
@@ -223,22 +226,25 @@ jobs:
                   "products": chosen,
               }
               (target / "compare.yaml").write_text(yaml.safe_dump(compare, sort_keys=False, allow_unicode=True), encoding="utf-8")
-          target = repo / video_name
-          shutil.copy2(Path("output") / name / "script.md", target / "shorts_script.md")
+          script_rel = "shorts_scripts/" + run_id + "-" + hashlib.sha1((name + run_id).encode()).hexdigest()[:8] + ".md"
+          script_path = Path("video-agent") / script_rel
+          script_path.parent.mkdir(parents=True, exist_ok=True)
+          shutil.copy2(Path("output") / name / "script.md", script_path)
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
               env.write("VIDEO_PROJECT=" + video_name + "\n")
+              env.write("VIDEO_SCRIPT_PATH=" + script_rel + "\n")
           PY
           cd video-agent
           git config user.name "youtube-shorts-agent"
           git config user.email "youtube-shorts-agent@users.noreply.github.com"
-          git add "projects/$VIDEO_PROJECT/shorts_script.md"
+          git add "$VIDEO_SCRIPT_PATH"
           if [ -f "projects/$VIDEO_PROJECT/compare.yaml" ]; then git add "projects/$VIDEO_PROJECT/compare.yaml"; fi
           git commit -m "Add Shorts project for $PROJECT" || echo "Shorts files unchanged; using existing committed version"
           git push origin HEAD:main
           DISPATCH_START="$(date -u +%s)"
           gh workflow run make-video.yml --repo Swar-i-K/amazon-video-agent --ref main \
             -f asin="$VIDEO_PROJECT" -f mode=render -f length=shorts -f template="$TEMPLATE" \
-            -f voice="$VOICE" -f shorts_format=true -f shorts_script=true \
+            -f voice="$VOICE" -f shorts_format=true -f shorts_script=true -f shorts_script_path="$VIDEO_SCRIPT_PATH" \
             -f allow_inworld_paid_tts="$ALLOW_INWORLD" -f allow_paid_tts="$ALLOW_OPENROUTER"
           RUN_JSON="[]"
           RUN_URL=""
