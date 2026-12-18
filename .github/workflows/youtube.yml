@@ -46,6 +46,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: youtube-shorts-handoff
+  cancel-in-progress: false
+
 jobs:
   create-shorts:
     runs-on: ubuntu-latest
