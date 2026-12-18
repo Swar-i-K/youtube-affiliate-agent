@@ -9,7 +9,7 @@ YouTube affiliate agent. For every project folder in projects/ (or the one named
      comparison points, a recommendation and a shot list
   4. check every line with the video agent's own content rules
 
-Nothing is uploaded, rendered or spent.
+This module writes the script package; the Actions workflow hands it to the connected video agent for vertical rendering.
 """
 from __future__ import annotations
 
