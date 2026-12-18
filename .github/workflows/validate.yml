@@ -19,6 +19,8 @@ jobs:
           repository: Swar-i-K/amazon-video-agent
           ref: main
           path: src/amazon-ad-agent
+          sparse-checkout: adagent
+          sparse-checkout-cone-mode: true
           lfs: false
 
       - name: Set up Python
