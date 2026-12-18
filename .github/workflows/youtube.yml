@@ -231,16 +231,26 @@ jobs:
           if [ -f "projects/$VIDEO_PROJECT/compare.yaml" ]; then git add "projects/$VIDEO_PROJECT/compare.yaml"; fi
           git commit -m "Add Shorts project for $PROJECT" || echo "Shorts files unchanged; using existing committed version"
           git push origin HEAD:main
+          DISPATCH_START="$(date -u +%s)"
           gh workflow run make-video.yml --repo Swar-i-K/amazon-video-agent --ref main \
             -f asin="$VIDEO_PROJECT" -f mode=render -f length=shorts -f template="$TEMPLATE" \
-            -f voice="$VOICE" -f shorts_format=true -f shorts_script=true \\
+            -f voice="$VOICE" -f shorts_format=true -f shorts_script=true \
             -f allow_inworld_paid_tts="$ALLOW_INWORLD" -f allow_paid_tts="$ALLOW_OPENROUTER"
-          sleep 5
-          RUN_JSON="$(gh run list --repo Swar-i-K/amazon-video-agent --workflow make-video.yml --limit 1 --json databaseId,url,status)"
+          RUN_JSON="[]"
+          RUN_URL=""
+          for attempt in {1..12}; do
+            RUN_JSON="$(gh run list --repo Swar-i-K/amazon-video-agent --workflow make-video.yml --limit 5 --json databaseId,url,status,createdAt)"
+            RUN_URL="$(python -c 'import json,sys,datetime; d=json.loads(sys.stdin.read()); cutoff=int(sys.argv[1]); print(next((x["url"] for x in d if datetime.datetime.fromisoformat(x["createdAt"].replace("Z","+00:00")).timestamp() >= cutoff), ""))' "$DISPATCH_START" <<< "$RUN_JSON")"
+            if [ -n "$RUN_URL" ]; then break; fi
+            sleep 5
+          done
           echo "$RUN_JSON" > ../output/video_agent_run.json
-          RUN_URL="$(python -c 'import json; print(json.load(open("../output/video_agent_run.json"))[0]["url"])')"
-          echo "### Shorts render started" >> "$GITHUB_STEP_SUMMARY"
-          echo "$RUN_URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Shorts render dispatched" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$RUN_URL" ]; then
+            echo "$RUN_URL" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "The render was dispatched. Open the amazon-video-agent Actions tab to find the new run." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Upload Shorts script and metadata
         if: always()
