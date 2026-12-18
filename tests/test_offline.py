@@ -5,6 +5,7 @@ repair, length fitting and export logic and the compatibility with your video ag
 not the quality of real Groq narration.
 """
 import json
+import copy
 import shutil
 import subprocess
 import sys
