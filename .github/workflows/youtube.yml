@@ -142,11 +142,11 @@ jobs:
         run: |
           set -euo pipefail
           test -s "output/$PROJECT/script.md" || { echo "::error::No Shorts script was generated for $PROJECT"; exit 1; }
-          cp "output/$PROJECT/script.md" "video-agent/projects/$PROJECT/script.md"
+          cp "output/$PROJECT/script.md" "video-agent/projects/$PROJECT/shorts_script.md"
           cd video-agent
           git config user.name "youtube-shorts-agent"
           git config user.email "youtube-shorts-agent@users.noreply.github.com"
-          git add "projects/$PROJECT/script.md"
+          git add "projects/$PROJECT/shorts_script.md"
           git commit -m "Add Shorts script for $PROJECT" || echo "Script unchanged; using existing committed script"
           git push origin HEAD:main
           gh workflow run make-video.yml --repo Swar-i-K/amazon-video-agent --ref main \
