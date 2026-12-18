@@ -90,7 +90,8 @@ jobs:
                   if in_products and line and not line[0].isspace():
                       break
                   if in_products:
-                      match = re.search(r"(?:id|asin)\s*:\s*[\\"']?([A-Za-z0-9_-]{3,40})", line, re.I)
+                      clean = line.replace(chr(34), "").replace(chr(39), "")
+                      match = re.search(r"(?:id|asin)\s*:\s*([A-Za-z0-9_-]{3,40})", clean, re.I)
                       if not match:
                           match = re.match(r"\s*-\s*[\\"']?([A-Za-z0-9_-]{3,40})", line)
                       if match:
@@ -132,7 +133,8 @@ jobs:
                   if in_products and line and not line[0].isspace():
                       break
                   if in_products:
-                      match = re.search(r"(?:id|asin)\s*:\s*[\\"']?([A-Za-z0-9_-]{3,40})", line, re.I)
+                      clean = line.replace(chr(34), "").replace(chr(39), "")
+                      match = re.search(r"(?:id|asin)\s*:\s*([A-Za-z0-9_-]{3,40})", clean, re.I)
                       if not match:
                           match = re.match(r"\s*-\s*[\\"']?([A-Za-z0-9_-]{3,40})", line)
                       if match:
