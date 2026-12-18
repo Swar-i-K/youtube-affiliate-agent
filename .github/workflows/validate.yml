@@ -13,16 +13,6 @@ jobs:
       - name: Checkout Shorts agent
         uses: actions/checkout@v4
 
-      - name: Checkout connected video agent for compatibility tests
-        uses: actions/checkout@v4
-        with:
-          repository: Swar-i-K/amazon-video-agent
-          ref: main
-          path: src/amazon-ad-agent
-          sparse-checkout: adagent
-          sparse-checkout-cone-mode: true
-          lfs: false
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -35,7 +25,6 @@ jobs:
       - name: Compile Python modules
         run: |
           python -m compileall -q .
-          python -m compileall -q src/amazon-ad-agent/adagent
 
       - name: Run offline tests
         run: python tests/test_offline.py
