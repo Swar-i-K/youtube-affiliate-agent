@@ -3,7 +3,7 @@ exporters.py
 ------------
 Per project, under output/<NAME>/:
 
-  script.md                  copy to the VIDEO agent repo as projects/<NAME>/script.md (identical layout to its own script step)
+  script.md                  Shorts narration in the video agent's script format; workflow hands it over as shorts_script.md
   script_keywords_marked.md  the same script with *keywords* marked, for YOUR review only (never give this one to the video agent)
   youtube_upload.md          title, description intro, tags, hashtags
   shot_list.csv / .md        what viewers should see on every line, and which footage covers it
@@ -29,7 +29,7 @@ def script_to_md(script: dict, project) -> str:
     L += ["#", "# HOW TO EDIT: change any wording, delete a line to cut it, add a line with a new id (e.g. [n1]).",
           "# Format:  [id] narration | product: 1-9/all | callout: up to 4 words | assets: A01,A02 | p: 1-3",
           "# The sign-off is added automatically; where the affiliate disclosure appears is set in config.yaml (disclosure: mode). Do not add prices, ratings or review quotes.",
-          "# Edit this file in place (projects/%s/script.md), commit, then run the render step." % project.name, ""]
+          "# The workflow hands this file to the video agent as projects/%s/shorts_script.md; the long-form script.md is preserved." % project.name, ""]
     cur = None
     for s in script["segments"]:
         if s["section"] != cur:
@@ -123,8 +123,8 @@ def brief_md(script: dict, project, errors: list, warnings: list, today: str) ->
     L = [f"# Video brief: {project.name} ({'comparison' if project.kind == 'compare' else 'single product'})", f"*Run date:* {today}", "",
          "## 1. Before you use script.md",
          f"- Estimated length **{script['estimated_minutes']} min**. The video agent's `{script['length_key']}` length accepts {lo}-{hi} min: "
-         + ("choose **short** in its workflow's length box." if script["length_key"] == "short" else "leave its length on **auto**."),
-         "- Copy `script.md` to the video agent repo as `projects/%s/script.md`, then run its **render** step. Do not run its script step with force, or it overwrites this file." % project.name,
+         + ("choose **shorts** in its workflow's length box." if script["length_key"] == "shorts" else "choose **short** in its workflow's length box." if script["length_key"] == "short" else "leave its length on **auto**."),
+         "- The workflow commits this as `projects/%s/shorts_script.md` and starts the vertical render. The existing long-form `script.md` is left untouched." % project.name,
          "- The affiliate disclosure and the sign-off line are added by the video agent. They are not in this script.",
          "- Give the video agent the SAME `facts.yaml` (and `compare.yaml`) as this agent used."]
     if warnings:
