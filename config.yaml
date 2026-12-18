@@ -1,6 +1,6 @@
 # ------------------------------------------------------------------
-# YouTube Affiliate Agent: writes script.md for your video agent, plus the YouTube title,
-# description, tags, hashtags, comparison points and a shot list. It never uploads or renders anything.
+# YouTube Shorts Agent: writes a short-form script, metadata and review package, then hands it to the video agent.
+# description, tags, hashtags and a shot list. The workflow starts the connected vertical video render.
 # ------------------------------------------------------------------
 length: shorts           # shorts = 35-55 seconds; short = about 3 minutes
                          # auto  = by video type: single product ~5 min, comparison ~7.5 min
