@@ -82,17 +82,17 @@ jobs:
               lines = cfg.read_text(encoding="utf-8").splitlines()
               ids, in_products, order = [], False, "countdown"
               for line in lines:
-                  if re.match(r"^order\\s*:", line):
+                  if re.match(r"^order\s*:", line):
                       order = line.split(":", 1)[1].strip().strip("\\"'").lower()
-                  if re.match(r"^products\\s*:", line):
+                  if re.match(r"^products\s*:", line):
                       in_products = True
                       continue
                   if in_products and line and not line[0].isspace():
                       break
                   if in_products:
-                      match = re.search(r"(?:id|asin)\\s*:\\s*[\\"']?([A-Za-z0-9_-]{3,40})", line, re.I)
+                      match = re.search(r"(?:id|asin)\s*:\s*[\\"']?([A-Za-z0-9_-]{3,40})", line, re.I)
                       if not match:
-                          match = re.match(r"\\s*-\\s*[\\"']?([A-Za-z0-9_-]{3,40})", line)
+                          match = re.match(r"\s*-\s*[\\"']?([A-Za-z0-9_-]{3,40})", line)
                       if match:
                           ids.append(match.group(1))
               if config_name == "list.yaml" and len(ids) > 3:
@@ -124,17 +124,17 @@ jobs:
               lines = cfg.read_text(encoding="utf-8").splitlines()
               ids, in_products, order = [], False, "countdown"
               for line in lines:
-                  if re.match(r"^order\\s*:", line):
+                  if re.match(r"^order\s*:", line):
                       order = line.split(":", 1)[1].strip().strip("\\"'").lower()
-                  if re.match(r"^products\\s*:", line):
+                  if re.match(r"^products\s*:", line):
                       in_products = True
                       continue
                   if in_products and line and not line[0].isspace():
                       break
                   if in_products:
-                      match = re.search(r"(?:id|asin)\\s*:\\s*[\\"']?([A-Za-z0-9_-]{3,40})", line, re.I)
+                      match = re.search(r"(?:id|asin)\s*:\s*[\\"']?([A-Za-z0-9_-]{3,40})", line, re.I)
                       if not match:
-                          match = re.match(r"\\s*-\\s*[\\"']?([A-Za-z0-9_-]{3,40})", line)
+                          match = re.match(r"\s*-\s*[\\"']?([A-Za-z0-9_-]{3,40})", line)
                       if match:
                           ids.append(match.group(1))
               if config_name == "list.yaml" and len(ids) > 3:
