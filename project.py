@@ -142,9 +142,8 @@ def load_project(root: Path, name: str) -> Project:
     d = root / "projects" / name
     if not ASIN_RE.match(name):
         raise ProjectError(f"'{name}' is not a valid project name (3-40 letters, digits, - or _).")
-    if (d / "list.yaml").exists():
-        raise ProjectError(f"projects/{name} is a list project (Top N). This agent supports single and comparison videos only.")
-    cfile = d / "compare.yaml"
+    list_mode = (d / "list.yaml").exists()
+    cfile = d / ("list.yaml" if list_mode else "compare.yaml")
     if not cfile.exists():
         return _load_single(root, name)
 
@@ -152,8 +151,14 @@ def load_project(root: Path, name: str) -> Project:
     ids = []
     for item in conf.get("products") or []:
         ids.append(str((item.get("id") or item.get("asin")) if isinstance(item, dict) else item).strip().upper())
-    if not 2 <= len(ids) <= 3:
-        raise ProjectError(f"projects/{name}/compare.yaml: 'products' must list 2 to 3 product folders (found {len(ids)}).")
+    if list_mode:
+        if not 3 <= len(ids) <= 10:
+            raise ProjectError(f"projects/{name}/list.yaml must list 3 to 10 product folders (found {len(ids)}).")
+        order = str(conf.get("order", "countdown")).strip().lower()
+        ids = ids[-3:] if order == "countdown" and len(ids) > 3 else ids[:3]
+        conf["shorts_source_kind"] = "list"
+    elif not 2 <= len(ids) <= 3:
+        raise ProjectError(f"projects/{name}/compare.yaml must list 2 to 3 product folders (found {len(ids)}).")
     if len(set(ids)) != len(ids) or "" in ids or name in ids:
         raise ProjectError(f"projects/{name}/compare.yaml: a product is listed twice, empty, or is this folder itself.")
     subs = [_load_single(root, i, prefix=f"P{n}-") for n, i in enumerate(ids, 1)]
@@ -163,7 +168,7 @@ def load_project(root: Path, name: str) -> Project:
     kw = keywords_of(conf.get("keywords")) or keywords_of([k for s in subs for k in s.facts["keywords"]])[:12]
     facts = {
         "asin": name,
-        "product_name": conf.get("title") or " vs ".join(labels),
+        "product_name": conf.get("title") or (("Top 3 " + str(subs[0].facts.get("category", "")) + " picks").strip() if list_mode else " vs ".join(labels)),
         "category": conf.get("category") or subs[0].facts.get("category", ""),
         "audience": conf.get("audience") or subs[0].facts.get("audience", ""),
         "compare_points": as_list(conf.get("compare_points")),
