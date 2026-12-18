@@ -191,6 +191,9 @@ def with_llm(fake, fn):
 def run_proj(root, name, fake, cfg=None):
     out = Path(tempfile.mkdtemp())
     c = cfg or main.load_config(root / "config.yaml")
+    if cfg is None:
+        c = copy.deepcopy(c)
+        c["length"] = "short"  # legacy tests exercise the pre-existing 1.5-4.8 minute script path
     s = with_llm(fake, lambda: main.run(root, cfg=c, only=name, out_base=out, today="2026-10-24"))
     return s, out
 
