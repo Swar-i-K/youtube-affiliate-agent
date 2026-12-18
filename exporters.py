@@ -80,6 +80,7 @@ def upload_md(script: dict, project) -> str:
          "## Description intro (already in script.md as # INTRO, so the video agent includes it)", "", script["description_intro"], "",
          "## Tags (already in script.md as # TAGS)", "", ", ".join(script["tags"]), "",
          "## Hashtags (paste at the end of the description)", "", " ".join(script["hashtags"]) or "(none)", ""]
+    L += ["## Shorts link behavior", "", "YouTube Shorts description and comment URLs are not clickable. Keep the affiliate disclosure and product links in the description, but direct viewers to the clickable channel-profile link or a related long-form video.", ""]
     if script["unusable_keywords"]:
         L += ["## Keywords NOT used", "",
               "The facts do not support these phrases, so they stay out of the title, narration and tags. Add a real fact (a spec or a "
