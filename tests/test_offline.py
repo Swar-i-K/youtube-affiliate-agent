@@ -264,6 +264,25 @@ def test_list_project_selects_top_three_in_countdown_order():
     assert [x.name for x in p.products] == ["B0TEST0003", "B0TEST0002", "B0TEST0001"]
 
 
+def test_link_amazon_affiliate_url_is_accepted():
+    root = make_repo(with_compare=False)
+    facts = root / "projects" / "B0TEST0001" / "facts.yaml"
+    facts.write_text(facts.read_text().replace("https://amzn.to/abc123", "https://link.amazon/B0TEST0001"))
+    p = proj.load_project(root, "B0TEST0001")
+    errors, _ = proj.validate(p)
+    assert not errors
+
+
+def test_shorts_preset_targets_sub_minute_script():
+    cfg = main.load_config()
+    p = proj.load_project(make_repo(with_compare=False), "B0TEST0001")
+    key, preset = gen.preset_for(p, cfg)
+    words, lines = gen.target_words(cfg, preset["target_minutes"])
+    assert key == "shorts"
+    assert 0.25 <= preset["target_minutes"] <= 0.95
+    assert 55 <= words <= 80 and lines >= 5
+
+
 # ------------------------------------------------------------------ single product script
 def test_single_script_clean_first_time():
     root = make_repo(footage=True)
