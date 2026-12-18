@@ -70,23 +70,35 @@ jobs:
           cd video-agent
           git lfs install --local
           INCLUDES="$(python - "$PROJECT" <<'PY'
-          import sys, yaml
+          import re, sys
           from pathlib import Path
           name = sys.argv[1]
           folder = Path("projects") / name
           paths = [f"projects/{name}/**"]
           for config_name in ("compare.yaml", "list.yaml"):
               cfg = folder / config_name
-              if cfg.exists():
-                  data = yaml.safe_load(cfg.read_text(encoding="utf-8")) or {}
-                  products = data.get("products", [])
-                  ids = [str((x.get("id") or x.get("asin")) if isinstance(x, dict) else x).strip() for x in products]
-                  if config_name == "list.yaml" and len(ids) > 3 and str(data.get("order", "countdown")).lower() == "countdown":
-                      ids = ids[-3:]
-                  elif config_name == "list.yaml":
-                      ids = ids[:3]
-                  paths.extend(f"projects/{asin}/**" for asin in ids)
-                  break
+              if not cfg.exists():
+                  continue
+              lines = cfg.read_text(encoding="utf-8").splitlines()
+              ids, in_products, order = [], False, "countdown"
+              for line in lines:
+                  if re.match(r"^order\\s*:", line):
+                      order = line.split(":", 1)[1].strip().strip("\\"'").lower()
+                  if re.match(r"^products\\s*:", line):
+                      in_products = True
+                      continue
+                  if in_products and line and not line[0].isspace():
+                      break
+                  if in_products:
+                      match = re.search(r"(?:id|asin)\\s*:\\s*[\\"']?([A-Za-z0-9_-]{3,40})", line, re.I)
+                      if not match:
+                          match = re.match(r"\\s*-\\s*[\\"']?([A-Za-z0-9_-]{3,40})", line)
+                      if match:
+                          ids.append(match.group(1))
+              if config_name == "list.yaml" and len(ids) > 3:
+                  ids = ids[-3:] if order == "countdown" else ids[:3]
+              paths.extend(f"projects/{asin}/**" for asin in ids)
+              break
           print(",".join(paths))
           PY
           )"
@@ -97,30 +109,42 @@ jobs:
       - name: Copy selected project and its product facts into the Shorts workspace
         run: |
           python - <<'PY'
-          import shutil
+          import re, shutil
           from pathlib import Path
-          import yaml
-          name = __import__("os").environ["PROJECT"]
+          import os
+          name = os.environ["PROJECT"]
           src, dst = Path("video-agent/projects"), Path("projects")
           selected = src / name
           dst.mkdir(exist_ok=True)
           shutil.copytree(selected, dst / name, dirs_exist_ok=True, ignore=shutil.ignore_patterns("out", ".cache", "asset_usage.json"))
           for config_name in ("compare.yaml", "list.yaml"):
               cfg = selected / config_name
-              if cfg.exists():
-                  data = yaml.safe_load(cfg.read_text(encoding="utf-8")) or {}
-                  items = data.get("products", [])
-                  if config_name == "list.yaml" and len(items) > 3 and str(data.get("order", "countdown")).lower() == "countdown":
-                      items = items[-3:]
-                  elif config_name == "list.yaml":
-                      items = items[:3]
-                  for item in items:
-                      asin = str((item.get("id") or item.get("asin")) if isinstance(item, dict) else item).strip()
-                      product = src / asin
-                      if not product.is_dir():
-                          raise SystemExit(f"Referenced product folder is missing: {asin}")
-                      shutil.copytree(product, dst / asin, dirs_exist_ok=True, ignore=shutil.ignore_patterns("out", ".cache", "asset_usage.json"))
-                  break
+              if not cfg.exists():
+                  continue
+              lines = cfg.read_text(encoding="utf-8").splitlines()
+              ids, in_products, order = [], False, "countdown"
+              for line in lines:
+                  if re.match(r"^order\\s*:", line):
+                      order = line.split(":", 1)[1].strip().strip("\\"'").lower()
+                  if re.match(r"^products\\s*:", line):
+                      in_products = True
+                      continue
+                  if in_products and line and not line[0].isspace():
+                      break
+                  if in_products:
+                      match = re.search(r"(?:id|asin)\\s*:\\s*[\\"']?([A-Za-z0-9_-]{3,40})", line, re.I)
+                      if not match:
+                          match = re.match(r"\\s*-\\s*[\\"']?([A-Za-z0-9_-]{3,40})", line)
+                      if match:
+                          ids.append(match.group(1))
+              if config_name == "list.yaml" and len(ids) > 3:
+                  ids = ids[-3:] if order == "countdown" else ids[:3]
+              for asin in ids:
+                  product = src / asin
+                  if not product.is_dir():
+                      raise SystemExit(f"Referenced product folder is missing: {asin}")
+                  shutil.copytree(product, dst / asin, dirs_exist_ok=True, ignore=shutil.ignore_patterns("out", ".cache", "asset_usage.json"))
+              break
           PY
 
       - name: Set up Python and install rendering dependencies
