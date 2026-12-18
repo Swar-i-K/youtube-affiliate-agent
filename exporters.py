@@ -125,7 +125,7 @@ def brief_md(script: dict, project, errors: list, warnings: list, today: str) ->
          f"- Estimated length **{script['estimated_minutes']} min**. The video agent's `{script['length_key']}` length accepts {lo}-{hi} min: "
          + ("choose **shorts** in its workflow's length box." if script["length_key"] == "shorts" else "choose **short** in its workflow's length box." if script["length_key"] == "short" else "leave its length on **auto**."),
          "- The workflow commits this as `projects/%s/shorts_script.md` and starts the vertical render. The existing long-form `script.md` is left untouched." % project.name,
-         "- The affiliate disclosure and the sign-off line are added by the video agent. They are not in this script.",
+         "- The video agent adds the on-screen affiliate disclosure. The Shorts render omits the long-form sign-off.",
          "- Give the video agent the SAME `facts.yaml` (and `compare.yaml`) as this agent used."]
     if warnings:
         L += ["", "### Warnings about your facts", *[f"- {w}" for w in warnings]]
