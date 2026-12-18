@@ -46,7 +46,7 @@ def load_config(path: Path = ROOT / "config.yaml") -> dict:
         "review": {"min_minutes": 3.5, "max_minutes": 8.0, "target_minutes": 5.0},
         "compare": {"min_minutes": 5.5, "max_minutes": 8.8, "target_minutes": 7.5},
         "short": {"min_minutes": 1.5, "max_minutes": 4.8, "target_minutes": 3.0}})
-    if os.environ.get("LENGTH") in ("short", "auto"):
+    if os.environ.get("LENGTH") in ("short", "shorts", "auto"):
         cfg["length"] = os.environ["LENGTH"]
     return cfg
 
