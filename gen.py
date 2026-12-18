@@ -34,7 +34,7 @@ def word_count(text: str) -> int:           # same counter as the video agent (a
 # ------------------------------------------------------------------ length
 def preset_for(project, cfg: dict) -> tuple:
     presets = cfg["length_presets"]
-    key = "short" if cfg.get("length") == "short" else ("compare" if project.kind == "compare" else "review")
+    key = "shorts" if cfg.get("length") == "shorts" else "short" if cfg.get("length") == "short" else ("compare" if project.kind == "compare" else "review")
     return key, presets[key]
 
 
@@ -65,9 +65,9 @@ def target_words(cfg: dict, target_minutes: float, n_sections: int = 8) -> tuple
     t = cfg["timing"]
     words = 400
     for _ in range(4):
-        lines = max(8, int(words / 15))
+        lines = max(5, int(words / 13))
         secs = target_minutes * 60 - t["lead_in"] - t["tail"] - lines * t["pause_sentence"] - n_sections * t["pause_section"]
-        words = max(120, int(secs * t["wpm"] / 60.0) - t.get("outro_words", 22))
+        words = max(55, int(secs * t["wpm"] / 60.0) - t.get("outro_words", 22))
     return words, max(8, int(words / 15))
 
 
