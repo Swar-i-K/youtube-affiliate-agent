@@ -378,7 +378,14 @@ def clean_tags(tags: list, ctx: dict) -> list:
         if k.lower() not in seen:
             seen.add(k.lower())
             out.append(k.lower())
-    return out[:12]
+    bounded, total = [], 0
+    for tag in out:
+        cost = len(tag) + (2 if bounded else 0)
+        if total + cost > 500:
+            break
+        bounded.append(tag)
+        total += cost
+    return bounded[:12]
 
 
 def clean_hashtags(tags: list, ctx: dict) -> list:
