@@ -8,7 +8,7 @@ Reads the SAME input files your video agent reads, so you copy them across uncha
   projects/<ASIN>/footage.csv       OPTIONAL: file,description  (what your footage shows, so lines can be matched to it)
 
 Naming, labels and the "may I pick a winner" rule mirror the video agent (adagent/project.py).
-List videos ("Top N") are not supported by this agent yet.
+Top-N list projects are supported for Shorts by spotlighting the three highest-ranked products.
 """
 from __future__ import annotations
 
