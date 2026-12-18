@@ -190,7 +190,7 @@ jobs:
               target = repo / video_name
               target.mkdir(parents=True, exist_ok=True)
               compare = {
-                  "title": "Shorts picks from " + str(data.get("title") or name),
+                  "title": "Three featured " + str(data.get("category") or "product") + " picks",
                   "category": data.get("category", ""),
                   "audience": data.get("audience", ""),
                   "keywords": data.get("keywords", []),
@@ -200,7 +200,7 @@ jobs:
           target = repo / video_name
           shutil.copy2(Path("output") / name / "script.md", target / "shorts_script.md")
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
-              env.write("VIDEO_PROJECT=" + video_name + "\\n")
+              env.write("VIDEO_PROJECT=" + video_name + "\n")
           PY
           cd video-agent
           git config user.name "youtube-shorts-agent"
