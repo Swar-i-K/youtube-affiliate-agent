@@ -84,6 +84,10 @@ jobs:
               for line in lines:
                   if re.match(r"^order\s*:", line):
                       order = line.split(":", 1)[1].strip().lower().replace(chr(34), "").replace(chr(39), "")
+                  inline = re.match(r"^products\s*:\s*\[(.*)\]", line)
+                  if inline:
+                      ids.extend(re.findall(r"[A-Za-z0-9_-]{3,40}", inline.group(1)))
+                      continue
                   if re.match(r"^products\s*:", line):
                       in_products = True
                       continue
@@ -97,7 +101,6 @@ jobs:
                       if match:
                           ids.append(match.group(1))
               if config_name == "list.yaml":
-                  ids = ids[:3]
                   ids = ids[:3]
               paths.extend(f"projects/{asin}/**" for asin in ids)
               break
@@ -128,6 +131,10 @@ jobs:
               for line in lines:
                   if re.match(r"^order\s*:", line):
                       order = line.split(":", 1)[1].strip().lower().replace(chr(34), "").replace(chr(39), "")
+                  inline = re.match(r"^products\s*:\s*\[(.*)\]", line)
+                  if inline:
+                      ids.extend(re.findall(r"[A-Za-z0-9_-]{3,40}", inline.group(1)))
+                      continue
                   if re.match(r"^products\s*:", line):
                       in_products = True
                       continue
