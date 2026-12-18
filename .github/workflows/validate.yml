@@ -1,0 +1,39 @@
+name: Validate Shorts agent
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Shorts agent
+        uses: actions/checkout@v4
+
+      - name: Checkout connected video agent for compatibility tests
+        uses: actions/checkout@v4
+        with:
+          repository: Swar-i-K/amazon-video-agent
+          ref: main
+          path: src/amazon-ad-agent
+          lfs: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Compile Python modules
+        run: |
+          python -m compileall -q .
+          python -m compileall -q src/amazon-ad-agent/adagent
+
+      - name: Run offline tests
+        run: python tests/test_offline.py
