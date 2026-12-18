@@ -29,7 +29,7 @@ def script_to_md(script: dict, project) -> str:
     L += ["#", "# HOW TO EDIT: change any wording, delete a line to cut it, add a line with a new id (e.g. [n1]).",
           "# Format:  [id] narration | product: 1-9/all | callout: up to 4 words | assets: A01,A02 | p: 1-3",
           "# The sign-off is added automatically; where the affiliate disclosure appears is set in config.yaml (disclosure: mode). Do not add prices, ratings or review quotes.",
-          "# The workflow hands this file to the video agent as shorts_scripts/<run-id>.md; the long-form script.md is preserved." % project.name, ""]
+          "# The workflow hands this file to the video agent as shorts_scripts/<run-id>.md; the long-form script.md is preserved.", ""]
     cur = None
     for s in script["segments"]:
         if s["section"] != cur:
@@ -124,7 +124,7 @@ def brief_md(script: dict, project, errors: list, warnings: list, today: str) ->
          "## 1. Before you use script.md",
          f"- Estimated length **{script['estimated_minutes']} min**. The video agent's `{script['length_key']}` length accepts {lo}-{hi} min: "
          + ("choose **shorts** in its workflow's length box." if script["length_key"] == "shorts" else "choose **short** in its workflow's length box." if script["length_key"] == "short" else "leave its length on **auto**."),
-         "- The workflow commits this as `shorts_scripts/<run-id>.md` and starts the vertical render. The existing long-form `script.md` is left untouched." % project.name,
+         "- The workflow commits this as `shorts_scripts/<run-id>.md` and starts the vertical render. The existing long-form `script.md` is left untouched.",
          "- The video agent adds the on-screen affiliate disclosure. The Shorts render omits the long-form sign-off.",
          "- Give the video agent the SAME `facts.yaml` (and `compare.yaml`) as this agent used."]
     if warnings:
