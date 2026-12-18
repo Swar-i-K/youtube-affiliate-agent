@@ -1,48 +1,148 @@
-name: YouTube Affiliate Agent
+name: YouTube Shorts Agent
 
 on:
   workflow_dispatch:
     inputs:
       project:
-        description: "Project folder name (an ASIN or a COMPARE-... folder), or all"
-        required: false
-        default: "all"
-      length:
-        description: "short = about 3 min (use the same in the video agent) | auto = by video type (single ~5 min, comparison ~7.5 min)"
-        required: false
-        default: "short"
+        description: "Exact project folder under amazon-video-agent/projects (ASIN or comparison/list folder)"
+        required: true
+        type: string
+      template:
+        description: "Video visual template"
+        required: true
         type: choice
-        options: [short, auto]
+        default: best
+        options: [best, one, two, three, four, five]
+      voice:
+        description: "Narration voice from the video agent"
+        required: true
+        type: choice
+        default: inworld_female
+        options:
+          - eleven_female
+          - eleven_female_2
+          - eleven_male
+          - eleven_male_2
+          - edge_female
+          - edge_female_2
+          - edge_male
+          - edge_male_2
+          - openai_female
+          - openai_male
+          - inworld_female
+          - inworld_male
+          - openrouter_voxtral
+
+permissions:
+  contents: read
 
 jobs:
-  youtube:
+  create-shorts:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-
+    timeout-minutes: 30
+    env:
+      PROJECT: ${{ inputs.project }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      VIDEO_AGENT_TOKEN: ${{ secrets.VIDEO_AGENT_TOKEN }}
+      GH_TOKEN: ${{ secrets.VIDEO_AGENT_TOKEN }}
+      TEMPLATE: ${{ inputs.template }}
+      VOICE: ${{ inputs.voice }}
     steps:
-      - name: Checkout repo
+      - name: Checkout Shorts agent
         uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: Checkout connected video agent
+        uses: actions/checkout@v4
+        with:
+          repository: Swar-i-K/amazon-video-agent
+          ref: main
+          token: ${{ secrets.VIDEO_AGENT_TOKEN }}
+          path: video-agent
+          lfs: false
+
+      - name: Validate project and fetch only its LFS media
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT="$(printf '%s' "$PROJECT" | xargs)"
+          [[ "$PROJECT" =~ ^[A-Za-z0-9][A-Za-z0-9_-]{2,39}$ ]] || { echo "::error::Invalid project folder name"; exit 1; }
+          test -d "video-agent/projects/$PROJECT" || { echo "::error::No project folder video-agent/projects/$PROJECT"; exit 1; }
+          cd video-agent
+          git lfs install --local
+          git lfs pull --include="projects/$PROJECT/**" --exclude=""
+          cd ..
+          echo "PROJECT=$PROJECT" >> "$GITHUB_ENV"
+
+      - name: Copy selected project and its product facts into the Shorts workspace
+        run: |
+          python - <<'PY'
+          import shutil
+          from pathlib import Path
+          import yaml
+          name = __import__("os").environ["PROJECT"]
+          src, dst = Path("video-agent/projects"), Path("projects")
+          selected = src / name
+          dst.mkdir(exist_ok=True)
+          shutil.copytree(selected, dst / name, dirs_exist_ok=True, ignore=shutil.ignore_patterns("out", ".cache", "asset_usage.json"))
+          for config_name in ("compare.yaml", "list.yaml"):
+              cfg = selected / config_name
+              if cfg.exists():
+                  data = yaml.safe_load(cfg.read_text(encoding="utf-8")) or {}
+                  for item in data.get("products", []):
+                      asin = str((item.get("id") or item.get("asin")) if isinstance(item, dict) else item).strip()
+                      product = src / asin
+                      if not product.is_dir():
+                          raise SystemExit(f"Referenced product folder is missing: {asin}")
+                      shutil.copytree(product, dst / asin, dirs_exist_ok=True, ignore=shutil.ignore_patterns("out", ".cache", "asset_usage.json"))
+                  break
+          PY
+
+      - name: Set up Python and install rendering dependencies
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
+          cache: pip
 
-      - name: Install Python dependencies
-        run: pip install -r requirements.txt
+      - name: Install FFmpeg and Python packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -r requirements.txt
+          pip install -r video-agent/requirements.txt
 
-      - name: Run YouTube affiliate agent
+      - name: Generate Shorts script and upload package
         env:
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          PROJECT: ${{ github.event.inputs.project }}
-          LENGTH: ${{ github.event.inputs.length }}
+          PROJECT: ${{ inputs.project }}
+          LENGTH: shorts
         run: python main.py
 
-      - name: Upload scripts and YouTube text
+      - name: Hand script to video agent and trigger vertical render
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s "output/$PROJECT/script.md" || { echo "::error::No Shorts script was generated for $PROJECT"; exit 1; }
+          cp "output/$PROJECT/script.md" "video-agent/projects/$PROJECT/script.md"
+          cd video-agent
+          git config user.name "youtube-shorts-agent"
+          git config user.email "youtube-shorts-agent@users.noreply.github.com"
+          git add "projects/$PROJECT/script.md"
+          git commit -m "Add Shorts script for $PROJECT" || echo "Script unchanged; using existing committed script"
+          git push origin HEAD:main
+          gh workflow run make-video.yml --repo Swar-i-K/amazon-video-agent --ref main \
+            -f asin="$PROJECT" -f mode=render -f length=shorts -f template="$TEMPLATE" \
+            -f voice="$VOICE" -f shorts_format=true
+          sleep 5
+          RUN_JSON="$(gh run list --repo Swar-i-K/amazon-video-agent --workflow make-video.yml --limit 1 --json databaseId,url,status)"
+          echo "$RUN_JSON" > ../output/video_agent_run.json
+          RUN_URL="$(python -c 'import json; print(json.load(open("../output/video_agent_run.json"))[0]["url"])')"
+          echo "### Shorts render started" >> "$GITHUB_STEP_SUMMARY"
+          echo "$RUN_URL" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Shorts script and metadata
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: youtube-scripts
+          name: shorts-package-${{ inputs.project }}-${{ github.run_number }}
           path: |
             output/
             run_summary.json
