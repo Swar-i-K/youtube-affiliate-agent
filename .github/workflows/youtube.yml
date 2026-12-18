@@ -13,6 +13,16 @@ on:
         type: choice
         default: best
         options: [best, one, two, three, four, five]
+      allow_inworld_paid_tts:
+        description: "Allow usage-billed Inworld TTS for this run (only if enabled in the video-agent config)"
+        required: true
+        type: boolean
+        default: false
+      allow_paid_tts:
+        description: "Allow usage-billed OpenRouter TTS for this run (only if enabled in the video-agent config)"
+        required: true
+        type: boolean
+        default: false
       voice:
         description: "Narration voice from the video agent"
         required: true
@@ -47,6 +57,8 @@ jobs:
       GH_TOKEN: ${{ secrets.VIDEO_AGENT_TOKEN }}
       TEMPLATE: ${{ inputs.template }}
       VOICE: ${{ inputs.voice }}
+      ALLOW_INWORLD: ${{ inputs.allow_inworld_paid_tts }}
+      ALLOW_OPENROUTER: ${{ inputs.allow_paid_tts }}
     steps:
       - name: Checkout Shorts agent
         uses: actions/checkout@v4
@@ -221,7 +233,8 @@ jobs:
           git push origin HEAD:main
           gh workflow run make-video.yml --repo Swar-i-K/amazon-video-agent --ref main \
             -f asin="$VIDEO_PROJECT" -f mode=render -f length=shorts -f template="$TEMPLATE" \
-            -f voice="$VOICE" -f shorts_format=true -f shorts_script=true
+            -f voice="$VOICE" -f shorts_format=true -f shorts_script=true \\
+            -f allow_inworld_paid_tts="$ALLOW_INWORLD" -f allow_paid_tts="$ALLOW_OPENROUTER"
           sleep 5
           RUN_JSON="$(gh run list --repo Swar-i-K/amazon-video-agent --workflow make-video.yml --limit 1 --json databaseId,url,status)"
           echo "$RUN_JSON" > ../output/video_agent_run.json
