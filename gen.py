@@ -132,6 +132,13 @@ def build_prompt(project, cfg: dict, ctx: dict, style_text: str, n_words: int, n
                      + ('You may say which product you would pick for which need, only tied to a hands_on_note.' if project.pick_ok else
                         'Do NOT pick a winner; say which kind of buyer each product suits. Words like better, best, wins, beats are not allowed.')
                      + '\n- "product" is "1", "2" or "3" for a line about ONE product (its own product_N section always uses that number) and "all" otherwise.')
+    if project.conf.get("shorts_source_kind") == "list":
+        sections = ("Shorts list structure: hook (one sharp buyer question), then product_1, product_2 and product_3 "
+                    "(one concise line per pick, in the supplied ranking order), then verdict (one line tying the three picks to different buyer needs). "
+                    "Do NOT invent ranks, rank labels, criteria or a winner. Do not compare products on specs unless both products have facts.")
+        prod_rule = ("\\n- These are the three featured entries selected from the creator's existing Top-N project. "
+                     "Treat them as three distinct picks, not a head-to-head test. Use only each product's own facts. "
+                     "Do not claim testing or ranking evidence beyond the supplied facts and list order.")
     seg_product = '"product": "1|2|3|all", ' if project.kind == "compare" else ""
     return f"""You write the narration for an enthusiastic, natural YouTube product video: {project.facts.get('product_name')}.
 A human creator reviews every script, an AI voice reads it, and the creator posts it.
