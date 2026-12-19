@@ -45,11 +45,13 @@ jobs:
           assert "workflow_dispatch" in youtube.get("on", {}), "Shorts workflow must remain manually runnable"
           steps = youtube["jobs"]["create-shorts"]["steps"]
           names = [step.get("name", "") for step in steps]
-          assert any("Patch Shorts renderer" in name for name in names), "Missing Shorts renderer patch"
-          assert any("Disable affiliate disclosure" in name for name in names), "Missing Shorts disclosure suppression"
-          patch = next(step["run"] for step in steps if "Patch Shorts renderer" in step.get("name", ""))
-          assert "scriptgen.py" in patch and 'segment.get("section") != "outro"' in patch
-          assert "tail = []" in patch, "Renderer must not append a default Shorts outro"
+          assert any("Configure the local renderer for clean Shorts output" in name for name in names), "Missing local Shorts renderer configuration"
+          configure = next(step["run"] for step in steps if "Configure the local renderer for clean Shorts output" in step.get("name", ""))
+          assert '["intro"] = False' in configure and '["outro"] = False' in configure
+          assert '["mode"] = "description_only"' in configure, "Affiliate disclosure must stay out of the video"
+          render = next(step for step in steps if "Render Shorts locally" in step.get("name", ""))
+          assert render.get("env", {}).get("SHORTS_FORMAT") == '"false"', "SHORTS_FORMAT must not force an in-video disclosure"
+          assert "--width 1080 --height 1920" in render["run"], "Shorts render must be vertical 9:16"
           PY
       - name: Compile Python modules
         run: |
