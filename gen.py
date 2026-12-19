@@ -135,10 +135,12 @@ def build_prompt(project, cfg: dict, ctx: dict, style_text: str, n_words: int, n
     if cfg.get("length") == "shorts" and project.kind == "single":
         sections = ("Shorts structure: hook (1-2 punchy lines naming the viewer's problem), overview (one concise line naming the product and its purpose), "
                     "features (2-3 short lines, each tied to a supplied fact), limits (one honest caveat if supplied), verdict (one direct buyer-fit line). "
-                    "Skip long context, greetings, subscribe requests and sign-offs.")
+                    "The final spoken sentence must be exactly: 'Check the comments for the link.' "
+                    "Skip long context, greetings, subscribe requests, recap phrases and all other sign-offs.")
     elif cfg.get("length") == "shorts" and project.kind == "compare":
         sections = ("Shorts structure: hook (one buyer question), then product_1, product_2 and product_3 (one short, distinct fact-backed line for each product), "
-                    "then verdict (one concise buyer-fit summary). Skip long context and head-to-head claims unless the same fact exists for every product.")
+                    "then verdict (one concise buyer-fit summary ending with exactly: 'Check the comments for the links.'). "
+                    "Skip long context, recap phrases, subscribe requests and all other sign-offs; avoid head-to-head claims unless the same fact exists for every product.")
     if project.conf.get("shorts_source_kind") == "list":
         n = len(project.products)
         sections = ("Shorts list structure: hook (one very short buyer-facing line), then "
