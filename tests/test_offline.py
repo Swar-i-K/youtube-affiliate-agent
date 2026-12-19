@@ -384,14 +384,104 @@ def test_list_project_preserves_creator_supplied_product_order():
     assert [x.name for x in p.products] == ["B0TEST0002", "B0TEST0001", "B0TEST0003"]
 
 
+def test_keywords_unsupported_are_kept_out():
+    root = make_repo()
+    fake = FakeLLM()
+    s, out = run_proj(root, "B0TEST0001", fake)
+    sc = json.loads((out / "B0TEST0001" / "script.json").read_text())
+    assert "waterproof seal" in sc["unusable_keywords"]
+    assert "waterproof seal" not in sc["tags"] and "waterproof seal" not in sc["description_intro"].lower()
+    assert "WATERPROOF SEAL" not in fake.prompts[0].split("KEYWORDS you may use")[1].split("KEYWORDS you must NOT")[0].upper()
+    up = (out / "B0TEST0001" / "youtube_upload.md").read_text()
+    assert "Keywords NOT used" in up and "waterproof seal" in up
+    rep = {k["keyword"]: k for k in sc["keyword_report"]}
+    assert rep["door draft stopper"]["in_title"] and rep["door draft stopper"]["in_first_5_lines"] and rep["door draft stopper"]["narration_count"] >= 2
+    assert sc["hashtags"][:3] == ["#DoorDraftStopper", "#Renters", "#WinterHome"]
+    assert all(h.startswith("#") and h[1:].isalnum() for h in sc["hashtags"]) and len(sc["hashtags"]) <= 5
+
+
+def test_extras_must_be_backed_by_facts():
+    root = make_repo()
+    s, out = run_proj(root, "B0TEST0001", FakeLLM())
+    ex = json.loads((out / "B0TEST0001" / "script.json").read_text())["extras"]
+    assert [b["benefit"] for b in ex["benefits"]] == ["No tools needed"]
+    assert ex["recommendation"]
+
+
+def test_marked_copy_is_separate_and_only_for_review():
+    root = make_repo()
+    s, out = run_proj(root, "B0TEST0001", FakeLLM())
+    plain = (out / "B0TEST0001" / "script.md").read_text()
+    marked = (out / "B0TEST0001" / "script_keywords_marked.md").read_text()
+    assert "*" not in plain and "*door draft stopper*" in marked.lower()
+    assert marked.replace("*", "") == plain
+
+
+def test_shot_list_flags_missing_footage():
+    root = make_repo(footage=True)
+    s, out = run_proj(root, "B0TEST0001", FakeLLM())
+    rows = (out / "B0TEST0001" / "shot_list.csv").read_text()
+    assert "matched" in rows and "film or capture the visual" in rows
+    root2 = make_repo()
+    s, out2 = run_proj(root2, "B0TEST0001", FakeLLM())
+    assert "add footage.csv" in (out2 / "B0TEST0001" / "shot_list.csv").read_text()
+
+
+def test_length_cut_and_short_warning():
+    root = make_repo()
+    cfg = main.load_config(root / "config.yaml")
+    cfg["length"] = "short"
+    cfg["length_presets"]["short"] = {"min_minutes": 1.0, "max_minutes": 1.6, "target_minutes": 1.3}
+    s, out = run_proj(root, "B0TEST0001", FakeLLM(), cfg)
+    sc = json.loads((out / "B0TEST0001" / "script.json").read_text())
+    assert sc["segments"][-1]["section"] == "verdict" and sc["segments"][0]["section"] == "hook"
+    if sc["estimated_minutes"] > 1.6:
+        assert any("Essential lines still estimate" in n for n in sc["notes"])
+    s, out = run_proj(root, "B0TEST0001", FakeLLM(short=True))
+    notes = json.loads((out / "B0TEST0001" / "script.json").read_text())["notes"]
+    assert any("needs at least" in n for n in notes)
+
+
+# ------------------------------------------------------------------ comparison
+def test_compare_script_blends_nothing():
+    root = make_repo()
+    fake = FakeLLM(compare_bad=True)
+    s, out = run_proj(root, "COMPARE-DRAFTS", fake)
+    assert s["status"] == "success" and fake.calls == ["first", "repair"]
+    sc = json.loads((out / "COMPARE-DRAFTS" / "script.json").read_text())
+    assert not any("also fits gaps up to 2 inches" in x["text"] for x in sc["segments"])
+    for x in sc["segments"]:
+        if x["section"].startswith("product_"):
+            assert x["product"] == x["section"][-1]
+    pts = sc["extras"]["comparison_points"]
+    assert [p["point"] for p in pts] == ["Gap size"]
+    md = (out / "COMPARE-DRAFTS" / "script.md").read_text()
+    assert "# PRODUCTS: 1=FrostGuard (B0TEST0001); 2=SnugSeal (B0TEST0002)" in md and "| product: 1 |" in md
+
+
+def test_winner_needs_three_hands_on_notes_each():
+    thin = FACTS_B.replace('hands_on_notes: ["bristles follow an uneven floor", "mounting took one attempt", "brush looks bulky on a thin door"]',
+                           'hands_on_notes: ["bristles follow an uneven floor"]')
+    root = make_repo(facts_b=thin)
+    assert proj.load_project(root, "COMPARE-DRAFTS").pick_ok is False
+    s, out = run_proj(root, "COMPARE-DRAFTS", FakeLLM(winner=True, stubborn=True))
+    sc = json.loads((out / "COMPARE-DRAFTS" / "script.json").read_text())
+    assert not any(rules.WINNER_WORDS.search(x["text"]) for x in sc["segments"])
+    assert "NO. The script stays neutral" in (out / "COMPARE-DRAFTS" / "video_brief.md").read_text()
+    root2 = make_repo()
+    s, out2 = run_proj(root2, "COMPARE-DRAFTS", FakeLLM(winner=True, stubborn=True))
+    assert s["status"] == "success"
+
+
 # ------------------------------------------------------------------ Shorts agent regressions
 class FakeShortsLLM:
-    def __init__(self):
+    def __init__(self, compare=False):
         self.calls = []
+        self.compare = compare
 
     def __call__(self, prompt, model, max_tokens, temperature=0.3):
         self.calls.append(prompt)
-        if "product_1" in prompt:
+        if self.compare:
             data = {
                 "title": "Door Draft Stopper: Two Products Compared",
                 "description_intro": "A concise door draft stopper comparison based on product facts.",
@@ -456,7 +546,7 @@ def test_single_shorts_keeps_product_facts_and_one_final_cta():
 
 def test_compare_shorts_covers_every_product_in_supplied_order():
     root = make_repo()
-    summary, out = run_shorts(root, "COMPARE-DRAFTS", FakeShortsLLM())
+    summary, out = run_shorts(root, "COMPARE-DRAFTS", FakeShortsLLM(compare=True))
     assert summary["status"] == "success", summary
     script = json.loads((out / "COMPARE-DRAFTS" / "script.json").read_text())
     spoken = script["segments"]
