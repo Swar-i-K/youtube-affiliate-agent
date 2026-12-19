@@ -415,6 +415,7 @@ def test_shot_list_flags_missing_footage():
 def test_length_cut_and_short_warning():
     root = make_repo()
     cfg = main.load_config(root / "config.yaml")
+    cfg["length"] = "short"
     cfg["length_presets"]["short"] = {"min_minutes": 1.0, "max_minutes": 1.6, "target_minutes": 1.3}
     s, out = run_proj(root, "B0TEST0001", FakeLLM(), cfg)
     sc = json.loads((out / "B0TEST0001" / "script.json").read_text())
