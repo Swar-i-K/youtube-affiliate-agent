@@ -610,7 +610,8 @@ def enforce_shorts_cta(segs: list, project) -> list:
         r"\b(?:the )?links? (?:are|is) (?:in|below|down in) (?:the )?(?:comments?|pinned comments?|description|bio)\b|"
         r"\b(?:check|see|look at) (?:the )?(?:comments?|pinned comments?|description|bio)(?:\s+(?:for|to find)\s+(?:the )?links?)?\b|"
         r"\b(?:the )?links? (?:are|is) below\b|"
-        r"\b(?:product )?links? (?:below|in the description|in the pinned comment)\b",
+        r"\b(?:product )?links? (?:below|in the description|in the pinned comment)\b|"
+        r"\b(?:product )?links? (?:in the )?(?:comments?|pinned comments?|description)\b",
         re.I,
     )
     kept = [x for x in segs if not banned.search(x["text"]) and not cta_pattern.search(x["text"])]
