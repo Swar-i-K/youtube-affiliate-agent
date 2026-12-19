@@ -34,6 +34,14 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      - name: Validate GitHub Actions workflow YAML
+        run: |
+          python - <<'PY'
+          import yaml
+          for path in (".github/workflows/youtube.yml", ".github/workflows/validate.yml"):
+              data = yaml.safe_load(open(path, encoding="utf-8"))
+              assert isinstance(data, dict) and "jobs" in data, path
+          PY
       - name: Compile Python modules
         run: |
           python -m compileall -q .
