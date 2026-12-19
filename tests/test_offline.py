@@ -549,6 +549,43 @@ def test_cta_only_model_response_fails_without_export():
     assert not (out / "B0TEST0001" / "script.md").exists()
 
 
+class MislabelledSingleShortsLLM:
+    def __call__(self, prompt, model, max_tokens, temperature=0.3):
+        data = {
+            "title": "Door Draft Stopper: FrostGuard Quick Look",
+            "description_intro": "A concise door draft stopper overview based on product facts.",
+            "tags": ["door draft stopper", "foam door seal"],
+            "hashtags": ["#DoorDraftStopper", "#DoorSeal", "#HomeTips"],
+            "segments": [
+                {
+                    **seg("overview",
+                          "FrostGuard Under Door Draft Stopper 36 Inch: the brand says its foam core fits gaps up to 2 inches.",
+                          "claim", p=1),
+                    "fact_refs": ["Foam core fits gaps up to 2 inches"],
+                },
+                {
+                    **seg("who_for",
+                          "Its adhesive strip needs no tools, according to the listing.",
+                          "claim", p=1),
+                    "fact_refs": ["Adhesive strip, no tools needed"],
+                },
+            ],
+        }
+        return json.dumps(data)
+
+
+def test_single_shorts_normalizes_valid_product_narration_sections():
+    root = make_repo(with_compare=False)
+    summary, out = run_shorts(root, "B0TEST0001", MislabelledSingleShortsLLM())
+    assert summary["status"] == "success", summary
+    script = json.loads((out / "B0TEST0001" / "script.json").read_text())
+    narration = script["segments"][:-1]
+    assert len(narration) == 2
+    assert all(x["section"] == "features" for x in narration)
+    assert "FrostGuard Under Door Draft Stopper 36 Inch" in narration[0]["text"]
+    assert script["segments"][-1]["text"] == "The link is in the comments."
+
+
 def test_single_shorts_keeps_product_facts_and_one_final_cta():
     root = make_repo(with_compare=False)
     summary, out = run_shorts(root, "B0TEST0001", FakeShortsLLM())
