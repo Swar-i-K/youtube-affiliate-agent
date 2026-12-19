@@ -96,45 +96,49 @@ jobs:
           print("Shorts affiliate disclosure will appear in upload metadata, not in the video.")
           PY
 
-      - name: Allow reference-style ranked Shorts up to three minutes
+      - name: Patch Shorts renderer for ranked duration and clean narration
         shell: bash
         run: |
           set -euo pipefail
           python - <<'PY'
           from pathlib import Path
-          path = Path("video-agent/adagent/cli.py")
-          source = path.read_text(encoding="utf-8")
-          old = '''    if key == "shorts" and project.compare and project.compare["kind"] == "list":
-          cfg["length"].update({"min_minutes": 0.05, "max_minutes": 0.49, "target_minutes": 0.42})'''
-          new = '''    if key == "shorts" and project.compare and project.compare["kind"] == "list":
-          count = len(project.compare.get("products", []))
-          target = min(2.85, max(0.70, 0.22 + 0.28 * count))
-          cfg["length"].update({"min_minutes": 0.05, "max_minutes": 2.95, "target_minutes": target})'''
-          if source.count(old) != 1:
-              raise SystemExit("Expected the old 30-second list limit exactly once; refusing unsafe patch.")
-          path.write_text(source.replace(old, new), encoding="utf-8")
-          print("Ranked Shorts length now scales with product count, up to the 3-minute Shorts limit.")
-          PY
+          import re
 
-      - name: Disable automatic subscribe and share outro in Shorts renderer
-        shell: bash
-        run: |
-          set -euo pipefail
-          python - <<'PY'
-          from pathlib import Path
-          path = Path("video-agent/adagent/scriptgen.py")
-          source = path.read_text(encoding="utf-8")
-          old = '    tail = [outro] if outro else []'
-          new = '''    # Shorts narration already contains the single comments-link CTA from youtube-affiliate-agent.
-    # Never append the renderer's automatic like/share/subscribe outro.
-    if __import__("os").environ.get("SHORTS_FORMAT", "").lower() in ("1", "true", "yes"):
-        tail = []
-    else:
-        tail = [outro] if outro else []'''
+          cli = Path("video-agent/adagent/cli.py")
+          source = cli.read_text(encoding="utf-8")
+          pattern = re.compile(
+              r'(?m)^    if key == "shorts" and project\.compare and project\.compare\["kind"\] == "list":\n'
+              r'        cfg\["length"\]\.update\(\{"min_minutes": 0\.05, "max_minutes": 0\.49, "target_minutes": 0\.42\}\)$'
+          )
+          replacement = (
+              '    if key == "shorts" and project.compare and project.compare["kind"] == "list":\n'
+              '        count = len(project.compare.get("products", []))\n'
+              '        target = min(2.85, max(0.70, 0.22 + 0.28 * count))\n'
+              '        cfg["length"].update({"min_minutes": 0.05, "max_minutes": 2.95, "target_minutes": target})'
+          )
+          source, count = pattern.subn(replacement, source)
+          if count != 1:
+              raise SystemExit(f"Expected one ranked-Shorts duration rule; found {count}.")
+          cli.write_text(source, encoding="utf-8")
+
+          scriptgen = Path("video-agent/adagent/scriptgen.py")
+          source = scriptgen.read_text(encoding="utf-8")
+          old = '    d, cta, segs = cfg["disclosure"], cfg.get("cta", {}), list(script["segments"])'
+          new = (
+              old + '\n'
+              '    # Shorts narration already contains the only comments-link CTA.\n'
+              '    if __import__("os").environ.get("SHORTS_FORMAT", "").lower() in ("1", "true", "yes"):\n'
+              '        segs = [segment for segment in segs if segment.get("section") != "outro"]'
+          )
           if source.count(old) != 1:
-              raise SystemExit("Expected one automatic outro assembly point; refusing unsafe patch.")
-          path.write_text(source.replace(old, new), encoding="utf-8")
-          print("Automatic subscribe/share outro disabled for Shorts only.")
+              raise SystemExit("Expected one script assembly entry point; refusing unsafe patch.")
+          source = source.replace(old, new)
+          old_tail = '    tail = [outro] if outro else []'
+          new_tail = '    tail = [] if __import__("os").environ.get("SHORTS_FORMAT", "").lower() in ("1", "true", "yes") else ([outro] if outro else [])'
+          if source.count(old_tail) != 1:
+              raise SystemExit("Expected one renderer outro assembly point; refusing unsafe patch.")
+          scriptgen.write_text(source.replace(old_tail, new_tail), encoding="utf-8")
+          print("Shorts renderer patched: ranked duration scales with product count; all renderer-added outro lines are removed.")
           PY
 
       - name: Validate project and fetch only its LFS media
