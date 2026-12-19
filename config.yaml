@@ -2,7 +2,7 @@
 # YouTube Shorts Agent: writes a short-form script, metadata and review package, then hands it to the video agent.
 # description, tags, hashtags and a shot list. The workflow starts the connected vertical video render.
 # ------------------------------------------------------------------
-length: shorts           # Shorts may run up to 3 minutes; ranked lists scale with product count
+length: shorts           # All Shorts scripts have a strict 30-second maximum
                          # auto  = by video type: single product ~5 min, comparison ~7.5 min
                          # IMPORTANT: choose the SAME length in the video agent's workflow, or its render step may reject the script.
 
@@ -34,4 +34,4 @@ length_presets:          # same numbers as the video agent
   review:  {min_minutes: 3.5, max_minutes: 8.0, target_minutes: 5.0}
   compare: {min_minutes: 5.5, max_minutes: 8.8, target_minutes: 7.5}
   short:   {min_minutes: 1.5, max_minutes: 4.8, target_minutes: 3.0}
-  shorts:  {min_minutes: 0.25, max_minutes: 2.95, target_minutes: 0.70}
+  shorts:  {min_minutes: 0.10, max_minutes: 0.50, target_minutes: 0.42}
