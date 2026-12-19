@@ -124,6 +124,7 @@ def build_prompt(project, cfg: dict, ctx: dict, style_text: str, n_words: int, n
                     + " (each 4-8 lines: key facts, hands-on notes, honest limits, with enthusiasm for what is genuinely good), "
                     "head_to_head (6-12 lines: same-point comparisons, ONLY where EVERY product has a fact for the point), "
                     "who_for (which kind of buyer each product suits), verdict (honest, enthusiastic summary following rule 4).")
+        schema_extra = '"comparison_points": [{"point": "<shared comparison point>", "facts": {"1": "<fact from product 1>", "2": "<fact from product 2>"}}],'
         prod_rule = ('\n- Every fact belongs to exactly ONE product. Say the product label whenever you state a product-specific detail; never move or blend facts. '
                      'Compare a point only if EVERY product has a fact for it.'
                      f'\n- PICK_ALLOWED is {str(project.pick_ok).lower()}. '
@@ -144,6 +145,7 @@ def build_prompt(project, cfg: dict, ctx: dict, style_text: str, n_words: int, n
                     "Use the reference style: quick practical intro, concise product-by-product descriptions, no long analysis, no repeated product names, no filler. "
                     "No greetings, requests to like/share/subscribe/follow, thank-you notes, recap phrases, affiliate disclosures, affiliate URLs, Amazon mentions or promotional callouts. "
                     "The final and ONLY spoken CTA must be exactly: 'Check the comments for the links.'")
+        schema_extra = '"comparison_points": [],'
         prod_rule = ("\\n- This is a creator-supplied Top-N list with " + str(n) + " products. "
                      "Include EVERY product exactly once and in the exact supplied order. Never truncate to three. "
                      "Treat them as list entries, not a head-to-head test. Use only each product's own facts. "
