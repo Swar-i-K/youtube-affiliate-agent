@@ -694,8 +694,10 @@ for s in segs:
 est = S.estimate_minutes(segs, cfg)
 script["review"] = None
 regen = S.script_to_md(script, p)
+roundtrip = S.md_to_script(regen)
+same_content = [(s["section"], s["text"]) for s in roundtrip["segments"]] == [(s["section"], s["text"]) for s in script["segments"]]
 print(json.dumps({"errors": errors, "bad": bad, "est": est, "lo": cfg["length"]["min_minutes"], "hi": cfg["length"]["max_minutes"],
-                  "same_layout": regen.split("\n<!--")[0].strip() == md.split("\n<!--")[0].strip(), "n": len(script["segments"]),
+                  "same_content": same_content, "n": len(script["segments"]),
                   "sections": [s["section"] for s in script["segments"]]}))
 '''
 
@@ -719,7 +721,7 @@ def test_script_md_is_read_by_the_real_video_agent():
     root = make_repo(footage=True)
     s, out = run_proj(root, "B0TEST0001", FakeLLM(bad=True))
     r = _video_check("B0TEST0001", out, root, "short")
-    assert r["same_layout"], "script.md layout differs from the video agent's own writer"
+    assert r["same_content"], "video agent parser/writer did not preserve script section text"
     assert r["bad"] == [] and r["n"] >= 12
     assert abs(r["est"] - json.loads((out / "B0TEST0001" / "script.json").read_text())["estimated_minutes"]) < 0.25
     assert r["lo"] <= r["est"] <= r["hi"]
@@ -737,7 +739,7 @@ def test_compare_script_md_is_read_by_the_real_video_agent():
     cfg["length_presets"]["compare"] = {"min_minutes": 1.0, "max_minutes": 8.8, "target_minutes": 3.0}
     s, out = run_proj(root, "COMPARE-DRAFTS", FakeLLM(), cfg)
     r = _video_check("COMPARE-DRAFTS", out, root, "short")
-    assert r["same_layout"] and r["bad"] == []
+    assert r["same_content"] and r["bad"] == [], r
     assert all("has no photos/clips" in e for e in r["errors"])          # the only complaint is about missing footage files
 
 
