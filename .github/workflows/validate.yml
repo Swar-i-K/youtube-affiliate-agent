@@ -50,8 +50,9 @@ jobs:
           assert '["intro"] = False' in configure and '["outro"] = False' in configure
           assert '["mode"] = "description_only"' in configure, "Affiliate disclosure must stay out of the video"
           render = next(step for step in steps if "Render Shorts locally" in step.get("name", ""))
-          assert render.get("env", {}).get("SHORTS_FORMAT") == '"false"', "SHORTS_FORMAT must not force an in-video disclosure"
+          assert render.get("env", {}).get("SHORTS_FORMAT") == "false", "SHORTS_FORMAT must not force an in-video disclosure"
           assert "--width 1080 --height 1920" in render["run"], "Shorts render must be vertical 9:16"
+          assert "Product links:" in render["run"] and "pinned_comment.txt" in render["run"], "Pinned comment must contain actual product URLs"
           PY
       - name: Compile Python modules
         run: |
