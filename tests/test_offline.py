@@ -530,6 +530,25 @@ def run_shorts(root, name, fake):
     return run_proj(root, name, fake, cfg)
 
 
+class CtaOnlyShortsLLM:
+    def __call__(self, prompt, model, max_tokens, temperature=0.3):
+        return json.dumps({
+            "title": "Boot Dryer: Quick Look",
+            "description_intro": "A short product overview.",
+            "tags": ["boot dryer"],
+            "hashtags": ["#BootDryer", "#ShoeCare", "#Winter"],
+            "segments": [seg("verdict", "The link is in the comments.")],
+        })
+
+
+def test_cta_only_model_response_fails_without_export():
+    root = make_repo(with_compare=False)
+    summary, out = run_shorts(root, "B0TEST0001", CtaOnlyShortsLLM())
+    assert summary["status"] == "failed"
+    assert "no product narration survived" in summary["results"][0]["detail"]
+    assert not (out / "B0TEST0001" / "script.md").exists()
+
+
 def test_single_shorts_keeps_product_facts_and_one_final_cta():
     root = make_repo(with_compare=False)
     summary, out = run_shorts(root, "B0TEST0001", FakeShortsLLM())
