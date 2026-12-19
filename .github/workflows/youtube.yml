@@ -83,6 +83,7 @@ jobs:
           set -euo pipefail
           PROJECT="$(printf '%s' "$PROJECT" | xargs)"
           [[ "$PROJECT" =~ ^[A-Za-z0-9][A-Za-z0-9_-]{2,39}$ ]] || { echo "::error::Invalid project folder name"; exit 1; }
+          [[ "$PROJECT" != SHORTS-* ]] || { echo "::error::SHORTS-* folders are internal render aliases; select the original source project instead."; exit 1; }
           test -d "video-agent/projects/$PROJECT" || { echo "::error::No project folder video-agent/projects/$PROJECT"; exit 1; }
           cd video-agent
           git lfs install --local
