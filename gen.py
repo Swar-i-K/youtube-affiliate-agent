@@ -146,7 +146,8 @@ def build_prompt(project, cfg: dict, ctx: dict, style_text: str, n_words: int, n
         sections = ("Shorts list structure: hook (one very short buyer-facing line), then "
                     + ", ".join(f"product_{i}" for i in range(1, n + 1))
                     + " (one ultra-concise spoken product name or identifier per pick, in the exact supplied order), "
-                    "then a very short close. The finished video must stay under 30 seconds INCLUDING pauses, transitions and end card. "
+                    "then verdict (the ONLY spoken close, exactly: 'Check the comments for the links.'). "
+                    "The finished video must stay under 30 seconds INCLUDING pauses, transitions and end card. "
                     "Do not write mini-reviews, product descriptions, comparisons or a winner. The visual renderer supplies feature callouts "
                     "from each product's own pros/specs; keep narration minimal so every product gets screen time.")
         prod_rule = ("\\n- This is a creator-supplied Top-N list with " + str(n) + " products. "
@@ -207,7 +208,7 @@ HARD RULES
 - asset_ids: 1-3 ids from AVAILABLE FOOTAGE that match what the line says; [] if none fits. Never describe something the footage does not show.
 - visual: one short direction of what the viewer sees (no faces, no prices, no star ratings, no Amazon pages, no other brands).
 - Keywords: put the primary keyword in the title, in the description_intro, and in at least 2 narration lines (one within the first 5 lines). Work each secondary keyword into 1-2 relevant lines. Never stuff, and never let a keyword imply a claim FACTS do not support.
-- Do not write a disclosure line or a sign-off: both are added automatically.{prod_rule}
+- Do not write a disclosure line; it is added automatically. For every Shorts type (single, VS/comparison and list), the ONLY permitted spoken CTA/closing line is exactly the one specified in that type's Shorts structure. Never ask viewers to subscribe, like or share. Never use recap/sign-off phrases such as "that was the rundown", "that's the rundown", "that's our list", "thanks for watching", or "that's it". Do not add any other closing words.{prod_rule}
 """
 
 
