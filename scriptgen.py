@@ -370,6 +370,18 @@ def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
                 fix.append("manufacturer claims must be attributed (for example, 'the brand says' or 'the listing states')")
             else:
                 warn.append("brand claim without attribution (the brand says / designed to)")
+        if cfg.get("length") == "shorts":
+            facts_for_segment = project.facts if project.kind == "single" else (project.products[int(prod) - 1].facts if prod.isdigit() else {})
+            manufacturer_claims = {rules.clean_text(str(x)).casefold() for x in (facts_for_segment.get("manufacturer_claims") or [])}
+            if any(ref.casefold() in manufacturer_claims for ref in fact_refs) and not rules.ATTRIBUTION.search(text):
+                fix.append("manufacturer_claims fact_refs must be attributed in the spoken line")
+            non_name_text = text
+            for key in ("product_name", "brand", "short_name"):
+                name = str(facts_for_segment.get(key) or "").strip()
+                if name:
+                    non_name_text = re.sub(re.escape(name), " ", non_name_text, flags=re.I)
+            if re.search(r"\\bamazon\\b|\\baffiliate\\b|\\bcommission\\b|qualifying purchases|https?://|www\\.", non_name_text, re.I):
+                fix.append("spoken Shorts narration must not contain Amazon mentions, affiliate disclosures or URLs")
         low = text.lower()
         for a in rules.ABSOLUTES:
             if a in low and a not in ctx["facts_blob"].lower():
