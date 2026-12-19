@@ -42,7 +42,7 @@ def estimate_minutes(segs: list, cfg: dict) -> float:
     """Same formula as the video agent's estimate_minutes, including the automatic sign-off (and the spoken disclosure in full mode)."""
     t = cfg["timing"]
     body = list(segs)
-    if t.get("disclosure_mode") == "full":
+    if t.get("disclosure_mode") == "full" and cfg.get("length") != "shorts":
         n_hook = 0
         for x in body:
             if x["section"] != "hook":
