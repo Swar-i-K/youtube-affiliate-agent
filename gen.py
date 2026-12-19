@@ -131,25 +131,19 @@ def build_prompt(project, cfg: dict, ctx: dict, style_text: str, n_words: int, n
                         'Do NOT pick a winner; say which kind of buyer each product suits. Words like better, best, wins, beats are not allowed.')
                      + '\n- "product" is "1", "2" or "3" for a line about ONE product (its own product_N section always uses that number) and "all" otherwise.')
     if cfg.get("length") == "shorts" and project.kind == "single":
-        sections = ("Shorts structure: hook (1-2 punchy lines naming the viewer's problem), overview (one concise line naming the product and its purpose), "
-                    "features (2-3 short lines, each tied to a supplied fact), limits (one honest caveat if supplied), verdict (one direct buyer-fit line). "
-                    "The final spoken sentence must be exactly: 'Check the comments for the link.' "
-                    "Skip long context, greetings, subscribe requests, recap phrases and all other sign-offs.")
+        sections = ("Shorts structure: open immediately with a short buyer problem/use-case hook; name the product; give 2-3 concise, useful, fact-backed pros/features in natural spoken sentences; include one brief limitation only if it materially helps the buyer; finish with the single required comments CTA. "
+                    "No greetings, channel promotion, affiliate promotion, Amazon mentions, prices, or unnecessary explanation. "
+                    "The final and ONLY spoken CTA must be exactly: 'Check the comments for the link.'")
     elif cfg.get("length") == "shorts" and project.kind == "compare":
-        sections = ("Shorts structure: hook (one very short buyer question), then product_1, product_2 and product_3 (one concise spoken line per product naming it and highlighting 2-3 distinct fact-backed pros/features), "
-                    "then verdict ending with exactly: 'Check the comments for the links.'. "
-                    "Keep only useful buyer information; remove filler, long context, repeated points and unnecessary explanations. "
-                    "Skip subscribe requests, recap phrases and all other sign-offs; avoid head-to-head claims unless the same fact exists for every product.")
+        sections = ("Shorts structure: short buyer-problem intro, then introduce each compared product in order with its name and 2-3 concise, distinct, fact-backed pros/features; use natural spoken sentences, not spec dumps; close with the single required comments CTA. "
+                    "No greetings, channel promotion, affiliate promotion, Amazon mentions, prices, repeated points or unnecessary explanation. "
+                    "The final and ONLY spoken CTA must be exactly: 'Check the comments for the links.' Avoid unsupported head-to-head claims.")
     if project.conf.get("shorts_source_kind") == "list":
         n = len(project.products)
-        sections = ("Shorts list structure: hook (one very short buyer-facing line), then "
-                    + ", ".join(f"product_{i}" for i in range(1, n + 1))
-                    + " (one concise spoken line per pick, in the exact supplied order: say the product name, then 2-3 short, distinct, fact-backed pros/features that explain its practical use; match a fast ranked countdown, not a product-name roll call), "
-                    "then verdict (the ONLY spoken close, exactly: 'Check the comments for the links.'). "
-                    "The finished video must stay under 30 seconds INCLUDING pauses, transitions and end card. "
-                    "Keep each product line to one short sentence, roughly 10-15 words if needed to fit the product name plus 2-3 useful features; cut filler, repetition and unnecessary context. "
-                    "Do not write mini-reviews, long descriptions, comparisons or a winner. Do not spend narration time merely reading product names. "
-                    "Use the 2-3 most useful fact-backed pros/features for every product, not just visual callouts.")
+        sections = ("Shorts list structure matching a ranked product countdown: begin with one brief intro explaining the buyer need/use case; then cover EVERY pick in exact supplied order, each as its own numbered entry. For each entry, say the rank, product name, and 2-3 useful fact-backed pros/features in 1-2 natural spoken sentences, explaining what makes it useful and for whom. End with exactly one short closing CTA. "
+                    "Use the reference style: quick practical intro, concise product-by-product descriptions, no long analysis, no repeated product names, no filler. "
+                    "No greetings, requests to like/share/subscribe/follow, thank-you notes, recap phrases, affiliate disclosures, affiliate URLs, Amazon mentions or promotional callouts. "
+                    "The final and ONLY spoken CTA must be exactly: 'Check the comments for the links.'")
         prod_rule = ("\\n- This is a creator-supplied Top-N list with " + str(n) + " products. "
                      "Include EVERY product exactly once and in the exact supplied order. Never truncate to three. "
                      "Treat them as list entries, not a head-to-head test. Use only each product's own facts. "
@@ -493,12 +487,13 @@ def enforce_shorts_cta(segs: list, project) -> list:
         cta = "Check the comments for the links."
 
     banned = re.compile(
-        r"\bsubscribe\b|\bshare\b|\blike\b|\bfollow\b|\bthank(?:s| you)\b|"
-        r"\bhit the bell\b|\bturn on notifications\b|"
-        r"\bthat(?:'s| is| was) the rundown\b|\bthat's our list\b|\bthat's the list\b",
+        r"\\bsubscribe\\b|\\bshare\\b|\\blike\\b|\\bfollow\\b|"
+        r"\\bthank(?:s| you)\\b|\\bthanks for watching\\b|"
+        r"\\bthat(?:'s| is| was) the rundown\\b|"
+        r"\\bthat's our list\\b|\\bthat's the list\\b",
         re.I,
     )
-    cta_pattern = re.compile(r"\bcheck(?: the)? comments? for(?: the)? links?\b", re.I)
+    cta_pattern = re.compile(r"\\bcheck(?: the)? comments? for(?: the)? links?\\b", re.I)
     kept = [x for x in segs if not banned.search(x["text"]) and not cta_pattern.search(x["text"])]
     kept.append({
         "id": "",
