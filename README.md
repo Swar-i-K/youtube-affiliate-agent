@@ -9,7 +9,7 @@ This repository owns Shorts script generation and orchestration. Product researc
 3. It copies the selected `facts.yaml` files and project configuration into this workspace.
 4. `scriptgen.py` creates the Shorts narration using only the supplied product facts.
 5. Deterministic checks validate product names, exact fact references, product coverage, product order, the single final CTA, and the 30-second maximum.
-6. `render_shorts.py` hands the approved script to the connected video-agent renderer through its Python package. The adapter uses an in-memory configuration and suppresses the renderer's stock outro, end card, and ranked-list product-links recap. Brief per-product callout panels remain; they disappear when the footage begins. It does not edit or push files to `amazon-video-agent`.
+6. `render_shorts.py` hands the approved script to the connected video-agent renderer through its Python package. The adapter uses an in-memory configuration and suppresses the renderer's stock outro, end card, and ranked-list product-links recap. Brief per-product callout panels remain; duplicate rank chips and the final link-promo recap are suppressed, and the panel disappears when the footage begins. It does not edit or push files to `amazon-video-agent`.
 7. The workflow uploads the script, vertical MP4, thumbnail, captions, description, and a pinned comment containing the actual product URLs.
 
 ## Shorts script rules
