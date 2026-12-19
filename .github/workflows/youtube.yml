@@ -211,13 +211,20 @@ jobs:
           if not source.is_dir():
               raise SystemExit(f"Source project disappeared: {source}")
 
-          suffix = hashlib.sha1((name + ":" + run_id).encode()).hexdigest()[:10].upper()
-          video_name = "SHORTS-" + suffix
-          target = projects / video_name
-          shutil.copytree(
-              source, target, dirs_exist_ok=True,
-              ignore=shutil.ignore_patterns("out", ".cache", "asset_usage.json", "script.md")
-          )
+          list_file = source / "list.yaml"
+          compare_file = source / "compare.yaml"
+          if list_file.exists() or compare_file.exists():
+              suffix = hashlib.sha1((name + ":" + run_id).encode()).hexdigest()[:10].upper()
+              video_name = "SHORTS-" + suffix
+              target = projects / video_name
+              shutil.copytree(
+                  source, target, dirs_exist_ok=True,
+                  ignore=shutil.ignore_patterns("out", ".cache", "asset_usage.json", "script.md")
+              )
+          else:
+              # A single-product facts.yaml must stay in a folder matching facts.yaml asin.
+              video_name = name
+              target = source
 
           list_file = target / "list.yaml"
           if list_file.exists():
