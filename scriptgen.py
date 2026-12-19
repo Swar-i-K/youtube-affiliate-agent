@@ -75,7 +75,7 @@ def target_words(cfg: dict, target_minutes: float, n_sections: int = 8) -> tuple
 # ------------------------------------------------------------------ prompts
 def _facts_single(f: dict) -> dict:
     return {k: f.get(k) for k in ("product_name", "brand", "short_name", "category", "audience", "manufacturer_claims",
-                                  "specs", "hands_on_notes", "pros", "cons", "not_for") if f.get(k)}
+                                  "specs", "hands_on_notes", "pros", "cons", "not_for", "use_cases") if f.get(k)}
 
 
 def build_context(project) -> dict:
@@ -134,19 +134,22 @@ def build_prompt(project, cfg: dict, ctx: dict, style_text: str, n_words: int, n
                         'Do NOT pick a winner; say which kind of buyer each product suits. Words like better, best, wins, beats are not allowed.')
                      + '\n- "product" is "1", "2" or "3" for a line about ONE product (its own product_N section always uses that number) and "all" otherwise.')
     if cfg.get("length") == "shorts" and project.kind == "single":
-        sections = ("Shorts structure: start immediately with the full product name in the first features line; no hook, intro, context, recap or sign-off. Give 2–5 concise, useful, fact-backed features, practical benefits or buying reasons in natural spoken sentences; finish with the single required comments CTA. "
-                    "No greetings, channel promotion, affiliate promotion, Amazon mentions, prices, or unnecessary explanation. "
+        sections = ("Shorts structure: start immediately with the exact full product_name in the first spoken line; no hook, intro, context, recap or sign-off. Write 2–5 concise product-feature lines, each with practical benefits or buying reasons. Use only this product's facts. "
+                    "For EVERY narration segment, return fact_refs containing 1–2 exact, complete fact items copied verbatim from this product FACTS. The narration must accurately describe those referenced facts. Do not write a line without fact_refs. "
+                    "Do not invent personal testing or first-person experience. Keep the complete spoken script, including CTA, within 30 seconds. No greetings, channel promotion, affiliate promotion, Amazon mentions, prices or unnecessary explanation. "
                     "The final and ONLY spoken CTA must be exactly: 'The link is in the comments.'")
     elif cfg.get("length") == "shorts" and project.kind == "compare":
-        sections = ("Shorts structure: start immediately with the first full product name; no intro, context, transitions, recap or sign-off. Cover every compared product in supplied order, giving each 2–5 concise, distinct, fact-backed features or practical buying reasons; close with the single required comments CTA. "
-                    "No greetings, channel promotion, affiliate promotion, Amazon mentions, prices, repeated points or unnecessary explanation. "
-                    "The final and ONLY spoken CTA must be exactly: 'The links are in the comments.' Avoid unsupported head-to-head claims.")
+        sections = ("Shorts structure: start immediately with the exact full product_name of product one. No intro, context, transitions, recap or sign-off. Include exactly one narration segment for EACH product, in supplied order. Each segment must say that product's exact full product_name and cover 2–5 distinct, useful, fact-backed features or buying reasons. Never mix facts between products. "
+                    "For EACH product segment, return fact_refs containing 2–5 exact, complete fact items copied verbatim from THAT product's FACTS. The narration must accurately describe those referenced facts. Do not invent personal testing or first-person experience. "
+                    "Keep the complete spoken script, including CTA, within 30 seconds. No greetings, channel promotion, affiliate promotion, Amazon mentions, prices or repeated points. "
+                    "The final and ONLY spoken CTA must be exactly: 'The links are in the comments.' Do not make unsupported head-to-head claims.")
     if project.conf.get("shorts_source_kind") == "list":
         n = len(project.products)
-        sections = ("Shorts list structure: start immediately with product one; no hook, intro, context, transition, recap or sign-off. Cover EVERY pick in exact supplied order. Use exactly one concise spoken sentence per product, saying its full product name and 2–5 distinct useful fact-backed features, practical benefits or buying reasons. End with exactly one CTA. "
-                    "This is a hard 30-second maximum, including the CTA. Aim for a natural 20-30 second read, never over 30 seconds. Give every product at least two distinct useful fact-backed features. For a five-product list, aim for about 60–68 spoken words total including the CTA; compress wording, not product coverage. Product facts get the time; do not spend time on channel promotion, introductions, transitions or summaries. "
+        sections = ("Shorts list structure: start immediately with product one; no hook, intro, context, transition, recap or sign-off. Cover EVERY pick in exact supplied order. Use exactly one concise spoken segment per product, saying its exact full product_name and 2–5 distinct useful fact-backed features, practical benefits or buying reasons. End with exactly one CTA. "
+                    "For EACH product segment, return fact_refs containing 2–5 exact, complete fact items copied verbatim from THAT product's FACTS. The narration must accurately describe those referenced facts. Do not invent personal testing or first-person experience. "
+                    "This is a hard 30-second maximum, including the CTA. Aim for a natural 20–30 second read, never over 30 seconds. For a five-product list, aim for about 60–68 spoken words total including the CTA; compress wording, never omit a product or its facts. If all products cannot fit, fail clearly rather than dropping products. "
                     "No greetings, requests to like/share/subscribe/follow, thank-you notes, recap phrases, affiliate disclosures, affiliate URLs, Amazon mentions or promotional callouts. "
-                    "The final and ONLY spoken CTA must be exactly: 'Check the comments for the links.'")
+                    "The final and ONLY spoken CTA must be exactly: 'The links are in the comments.'")
         schema_extra = '"comparison_points": [],'
         prod_rule = ("\\n- This is a creator-supplied Top-N list with " + str(n) + " products. "
                      "Include EVERY product exactly once and in the exact supplied order. Never truncate to three. "
@@ -186,7 +189,7 @@ Return ONE JSON object and nothing else:
  "tags": ["<8-12 relevant tags>"],
  "hashtags": ["<3-5 hashtags like #drafts, no spaces>"],
  "segments": [
-  {{"id": 1, "section": "<section name>", {seg_product}"text": "<narration>", "visual": "<what viewers should see>", "onscreen": "", "asset_ids": [], "source": "claim|spec|handson|general", "keywords": ["<keywords used in this line>"], "priority": 1}}
+  {{"id": 1, "section": "<section name>", {seg_product}"text": "<narration>", "fact_refs": ["<exact fact item copied from this product FACTS>"], "visual": "<what viewers should see>", "onscreen": "", "asset_ids": [], "source": "claim|spec|handson|general", "keywords": ["<keywords used in this line>"], "priority": 1}}
  ],
  {schema_extra}
  "recommendation": "{rec_hint}"
@@ -248,6 +251,56 @@ def renumber(segs: list) -> None:
         x["id"] = str(i)
 
 
+def evidence_items_for(project, product: str = "all") -> list:
+    """Return product-specific evidence items, excluding metadata and creator-facing notes."""
+    if project.kind == "single":
+        facts = project.facts
+    else:
+        if not product.isdigit() or not 1 <= int(product) <= len(project.products):
+            return []
+        facts = project.products[int(product) - 1].facts
+    keys = ("manufacturer_claims", "specs", "hands_on_notes", "pros", "cons", "not_for", "use_cases")
+    return [rules.clean_text(str(item)) for key in keys for item in (facts.get(key) or []) if str(item).strip()]
+
+
+def shorts_issues(segs: list, project) -> list:
+    """Validate final Shorts narration after filtering: product coverage, exact names and cited facts."""
+    issues = []
+    if project.kind == "single":
+        body = [s for s in segs if s["section"] in {"features", "in_use", "limits"}]
+        name = str(project.facts.get("product_name") or "").strip()
+        if not body:
+            return ["no product narration survived Shorts cleanup"]
+        if name and name.casefold() not in body[0]["text"].casefold():
+            issues.append("the first spoken product line must contain the exact full product_name")
+        refs = []
+        for s in body:
+            refs.extend(s.get("fact_refs") or [])
+            if not s.get("fact_refs"):
+                issues.append(f"line [{s['id']}] has no verified fact_refs")
+            elif not rules.supported_by(s["text"], s["fact_refs"], 0.30):
+                issues.append(f"line [{s['id']}] is not supported by its cited fact_refs")
+        unique = list(dict.fromkeys(refs))
+        if not 2 <= len(unique) <= 5:
+            issues.append(f"single-product Shorts need 2–5 distinct fact_refs; found {len(unique)}")
+    else:
+        for i, sub in enumerate(project.products, 1):
+            rows = [s for s in segs if s["section"] == f"product_{i}"]
+            if len(rows) != 1:
+                issues.append(f"product {i} ({sub.facts.get('product_name', sub.name)}) needs exactly one narration segment; found {len(rows)}")
+                continue
+            row = rows[0]
+            name = str(sub.facts.get("product_name") or "").strip()
+            if name and name.casefold() not in row["text"].casefold():
+                issues.append(f"product {i} narration must contain its exact full product_name")
+            refs = list(dict.fromkeys(row.get("fact_refs") or []))
+            if not 2 <= len(refs) <= 5:
+                issues.append(f"product {i} needs 2–5 distinct fact_refs; found {len(refs)}")
+            elif not rules.supported_by(row["text"], refs, 0.30):
+                issues.append(f"product {i} narration is not supported by its cited fact_refs")
+    return issues
+
+
 def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
     """Clean every line and attach x["fix"] (must be repaired or dropped) and x["warn"] (shown to the creator)."""
     order = {x: i for i, x in enumerate(section_list(project))}
@@ -284,6 +337,21 @@ def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
         if project.kind == "compare" and not project.pick_ok and rules.WINNER_WORDS.search(text):
             fix.append("picks a winner but not every product has 3+ hands_on_notes")
         source = s.get("source") if s.get("source") in SOURCES else "general"
+        fact_refs = []
+        if cfg.get("length") == "shorts":
+            raw_refs = s.get("fact_refs") if isinstance(s.get("fact_refs"), list) else []
+            evidence = evidence_items_for(project, prod)
+            for raw_ref in raw_refs:
+                ref = rules.clean_text(str(raw_ref))
+                exact = next((item for item in evidence if item.casefold() == ref.casefold()), None)
+                if exact and exact not in fact_refs:
+                    fact_refs.append(exact)
+            if len(fact_refs) != len([x for x in raw_refs if str(x).strip()]):
+                fix.append("fact_refs must be exact fact items copied from this product's FACTS")
+            if not fact_refs:
+                fix.append("Shorts narration must cite at least one exact product fact in fact_refs")
+            elif not rules.supported_by(text, fact_refs, 0.30):
+                fix.append("narration is not supported by its cited fact_refs")
         if source == "claim" and not rules.ATTRIBUTION.search(text):
             warn.append("brand claim without attribution (the brand says / designed to)")
         low = text.lower()
@@ -317,7 +385,7 @@ def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
         segs.append({"id": "", "section": section, "product": prod, "text": text, "onscreen": onscreen,
                      "asset_ids": ids[:3], "source": source, "priority": min(3, max(1, pr)),
                      "visual": rules.clean_text(str(s.get("visual", "")))[:200],
-                     "keywords": [str(k) for k in (s.get("keywords") or [])][:6], "fix": fix, "warn": warn})
+                     "keywords": [str(k) for k in (s.get("keywords") or [])][:6], "fact_refs": fact_refs, "fix": fix, "warn": warn})
     segs.sort(key=lambda x: order[x["section"]])          # canonical section order, stable inside a section
     renumber(segs)
     return segs
@@ -484,41 +552,28 @@ def validate_extras(raw: dict, project, ctx: dict) -> dict:
 
 
 def enforce_shorts_cta(segs: list, project) -> list:
-    """Make the Shorts outro deterministic and remove subscribe/recap sign-offs."""
-    if project.kind == "single":
-        cta = "The link is in the comments."
-    else:
-        cta = "The links are in the comments."
-
+    """Keep product narration, remove prohibited sign-offs, and append one deterministic CTA."""
+    cta = "The link is in the comments." if project.kind == "single" else "The links are in the comments."
     banned = re.compile(
-        r"\bsubscribe\b|\bshare\b|\blike\b|\bfollow\b|"
-        r"\bthank(?:s| you)\b|\bthanks for watching\b|"
-        r"\bthat(?:'s| is| was) the rundown\b|"
-        r"\bthat(?:'s| is| was) (?:our )?list\b|"
-        r"\bthat(?:'s| is| was) the roundup\b",
+        r"\\bsubscribe\\b|\\bfollow\\b|"
+        r"\\b(?:please\\s+)?(?:like|share)\\s+(?:the\\s+)?(?:video|channel|short)\\b|"
+        r"\\bgive\\s+(?:the\\s+)?(?:video|short)\\s+a\\s+like\\b|"
+        r"\\bthanks?\\s+for\\s+watching\\b|\\bthank\\s+you(?:\\s+for\\s+watching)?\\b|"
+        r"\\bthat(?:'s| is| was) the rundown\\b|"
+        r"\\bthat(?:'s| is| was) (?:our )?list\\b|"
+        r"\\bthat(?:'s| is| was) the roundup\\b",
         re.I,
     )
-    cta_pattern = re.compile(r"\bcheck(?: the)? comments? for(?: the)? links?\b", re.I)
+    cta_pattern = re.compile(r"\\b(?:the )?links? (?:are|is) in the comments\\b|\\bcheck(?: the)? comments? for(?: the)? links?\\b", re.I)
     kept = [x for x in segs if not banned.search(x["text"]) and not cta_pattern.search(x["text"])]
     if project.kind == "compare":
-        # Shorts contain only product-specific narration; no hook, context, transition or recap.
-        kept = [x for x in kept if re.fullmatch(r"product_\d+", x["section"])]
+        kept = [x for x in kept if re.fullmatch(r"product_\\d+", x["section"])]
     else:
-        # Single-product Shorts start with useful product information, not an intro.
         kept = [x for x in kept if x["section"] in {"features", "in_use", "limits"}]
     kept.append({
-        "id": "",
-        "section": "verdict",
-        "product": "all",
-        "text": cta,
-        "onscreen": "",
-        "asset_ids": [],
-        "source": "general",
-        "priority": 1,
-        "visual": "End card with a prompt to check the comments.",
-        "keywords": [],
-        "fix": [],
-        "warn": [],
+        "id": "", "section": "verdict", "product": "all", "text": cta,
+        "onscreen": "", "asset_ids": [], "source": "general", "priority": 1,
+        "visual": "", "keywords": [], "fact_refs": [], "fix": [], "warn": [],
     })
     kept.sort(key=lambda x: section_list(project).index(x["section"]))
     renumber(kept)
@@ -529,14 +584,16 @@ def make_script(project, cfg: dict, style_text: str) -> dict:
     ctx = build_context(project)
     key, preset = preset_for(project, cfg)
     lo, hi, target = preset["min_minutes"], preset["max_minutes"], preset["target_minutes"]
-    if cfg.get("length") == "shorts" and project.conf.get("shorts_source_kind") == "list":
-        # All ranked-list Shorts, including five-product lists, must fit within 30 seconds.
-        lo, hi, target = 0.25, 0.50, 0.45
+    if cfg.get("length") == "shorts":
+        # Every Shorts format uses the same 30-second hard cap.
+        lo, hi, target = 0.10, 0.50, 0.42
     n_words, n_lines = target_words(cfg, target)
-    if cfg.get("length") == "shorts" and project.conf.get("shorts_source_kind") == "list":
-        # Reserve enough words for two useful buying points per product plus the final CTA.
+    if cfg.get("length") == "shorts" and project.kind == "compare":
         n_words = max(n_words, 12 * len(project.products) + 8)
         n_lines = len(project.products) + 1
+    elif cfg.get("length") == "shorts":
+        n_words = max(n_words, 38)
+        n_lines = 5
     notes = []
     prompt = build_prompt(project, cfg, ctx, style_text, n_words, n_lines)
     raw = _ask(prompt, cfg)
@@ -549,7 +606,7 @@ def make_script(project, cfg: dict, style_text: str) -> dict:
     _, kissues = keyword_issues(segs, title, intro, ctx, cfg)
     tissues = title_problems(title, intro, ctx)
     present = {x["section"] for x in segs}
-    structure = [f"missing section '{x}'" for x in ("hook", "verdict") if x not in present]
+    structure = shorts_issues(segs, project) if cfg.get("length") == "shorts" else [f"missing section '{x}'" for x in ("hook", "verdict") if x not in present]
     if fixes or kissues or tissues or structure:
         feedback = "\n- ".join(fixes + kissues + tissues + structure)
         repair = (f"{prompt}\n\nYOUR PREVIOUS ANSWER:\n{json.dumps(raw, ensure_ascii=False)}\n\n"
@@ -558,7 +615,9 @@ def make_script(project, cfg: dict, style_text: str) -> dict:
             raw2 = _ask(repair, cfg, 0.3)
             segs2 = validate_segments(raw2.get("segments"), project, ctx, cfg)
             n_bad = lambda ss: sum(1 for x in ss if x["fix"])   # noqa: E731
-            if segs2 and n_bad(segs2) <= n_bad(segs):
+            score1 = n_bad(segs) + (len(shorts_issues(segs, project)) if cfg.get("length") == "shorts" else 0)
+            score2 = n_bad(segs2) + (len(shorts_issues(segs2, project)) if cfg.get("length") == "shorts" else 0)
+            if segs2 and score2 <= score1:
                 raw, segs = raw2, segs2
                 title = rules.clean_text(str(raw2.get("title", ""))) or title
                 intro = rules.clean_text(str(raw2.get("description_intro", ""))) or intro
@@ -577,6 +636,12 @@ def make_script(project, cfg: dict, style_text: str) -> dict:
                      + "; ".join(f"'{d['text'][:50]}...' ({', '.join(d['why'])})" for d in dropped))
     if cfg.get("length") == "shorts":
         segs = enforce_shorts_cta(segs, project)
+        issues = shorts_issues(segs, project)
+        cta = "The link is in the comments." if project.kind == "single" else "The links are in the comments."
+        ctas = [x for x in segs if x["text"] == cta]
+        if issues or len(ctas) != 1 or not segs or segs[-1]["text"] != cta:
+            detail = "; ".join(issues) if issues else "the final script does not contain exactly one final comments CTA"
+            raise RuntimeError("Shorts quality gate failed after cleanup: " + detail + ". No incomplete script was exported.")
     if not segs:
         raise RuntimeError("no usable lines were left after the checks")
     renumber(segs)
@@ -593,15 +658,15 @@ def make_script(project, cfg: dict, style_text: str) -> dict:
 
     # ---- the video agent's length window
     est, cut = estimate_minutes(segs, cfg), []
-    if cfg.get("length") == "shorts" and project.conf.get("shorts_source_kind") == "list":
-        # Never trim a product from a creator-supplied ranked list to hit the runtime.
+    if cfg.get("length") == "shorts":
         if est > hi:
-            raise RuntimeError(f"Ranked Shorts script estimates at {est:.2f} minutes, above the 30-second limit. Shorten wording while retaining every product and its features.")
-        required = [f"product_{i}" for i in range(1, len(project.products) + 1)]
-        present = [s["section"] for s in segs if s["section"].startswith("product_")]
-        if present != required:
-            raise RuntimeError("Ranked Shorts must contain every product exactly once and in the supplied order.")
-    elif est > (hi if cfg.get("length") == "shorts" else hi - 0.1):
+            raise RuntimeError(f"Shorts script estimates at {est:.2f} minutes, above the 30-second maximum. Shorten wording without removing any product or required facts.")
+        if project.kind == "compare":
+            required = [f"product_{i}" for i in range(1, len(project.products) + 1)]
+            present = [s["section"] for s in segs if s["section"].startswith("product_")]
+            if present != required:
+                raise RuntimeError("Shorts must contain every product exactly once and in the supplied order.")
+    elif est > hi - 0.1:
         segs, cut = fit_length(segs, cfg, lo, hi)
         renumber(segs)
         notes.append(f"Script was {est:.1f} min; {len(cut)} low-priority line(s) were cut toward the {hi} minute limit.")
