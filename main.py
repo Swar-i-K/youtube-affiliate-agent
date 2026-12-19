@@ -23,7 +23,7 @@ from pathlib import Path
 import yaml
 
 import exporters
-import gen
+import scriptgen
 import llm
 import project as proj
 
@@ -74,7 +74,7 @@ def run(root: Path = ROOT, cfg: dict | None = None, only: str | None = None, out
             if errors:
                 r.update(status="blocked", detail="; ".join(errors), dir=exporters.write_blocked(out_base, name, errors, warnings))
             else:
-                script = gen.make_script(p, cfg, style_text)
+                script = scriptgen.make_script(p, cfg, style_text)
                 w = exporters.write_project(out_base, p, script, errors, warnings, today)
                 r.update(status="success", dir=w["dir"], minutes=w["minutes"], lines=w["lines"],
                          keyword_issues=len(script["keyword_issues"]), notes=len(script["notes"]))
