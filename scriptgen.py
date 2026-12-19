@@ -597,15 +597,22 @@ def enforce_shorts_cta(segs: list, project) -> list:
     cta = "The link is in the comments." if project.kind == "single" else "The links are in the comments."
     banned = re.compile(
         r"\bsubscribe\b|\bfollow\b|"
-        r"\b(?:please\s+)?(?:like|share)\s+(?:the\s+)?(?:video|channel|short)\b|"
+        r"\bplease\s+(?:like|share)\b|"
+        r"\b(?:like|share)\s+(?:(?:the|this|our)\s+)?(?:video|channel|short)\b|"
         r"\bgive\s+(?:the\s+)?(?:video|short)\s+a\s+like\b|"
         r"\bthanks?\s+for\s+watching\b|\bthank\s+you(?:\s+for\s+watching)?\b|"
-        r"\bthat(?:'s| is| was) the rundown\b|"
+        r"\bthat(?:'s| is| was) (?:the )?rundown\b|"
         r"\bthat(?:'s| is| was) (?:our )?list\b|"
-        r"\bthat(?:'s| is| was) the roundup\b",
+        r"\bthat(?:'s| is| was) the roundup\b|\bthat(?:'s| is) it\b|\bthat(?:'s| is) all\b",
         re.I,
     )
-    cta_pattern = re.compile(r"\b(?:the )?links? (?:are|is) in the comments\b|\bcheck(?: the)? comments? for(?: the)? links?\b", re.I)
+    cta_pattern = re.compile(
+        r"\b(?:the )?links? (?:are|is) (?:in|below|down in) (?:the )?(?:comments?|pinned comments?|description|bio)\b|"
+        r"\b(?:check|see|look at) (?:the )?(?:comments?|pinned comments?|description|bio)(?:\s+(?:for|to find)\s+(?:the )?links?)?\b|"
+        r"\b(?:the )?links? (?:are|is) below\b|"
+        r"\b(?:product )?links? (?:below|in the description|in the pinned comment)\b",
+        re.I,
+    )
     kept = [x for x in segs if not banned.search(x["text"]) and not cta_pattern.search(x["text"])]
     if project.kind == "compare":
         kept = [x for x in kept if re.fullmatch(r"product_\d+", x["section"])]
