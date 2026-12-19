@@ -259,15 +259,12 @@ jobs:
       - name: Render Shorts locally with public video-agent code
         shell: bash
         env:
-          SHORTS_FORMAT: "false"
+          SHORTS_FORMAT: "true"
           INWORLD_ALLOW_PAID_TTS: ${{ inputs.allow_inworld_paid_tts }}
           OPENROUTER_ALLOW_PAID_TTS: ${{ inputs.allow_paid_tts }}
         run: |
           set -euo pipefail
-          cd video-agent
-          python -u -m adagent render "$VIDEO_PROJECT" \
-            --length shorts --template "$TEMPLATE" --voice "$VOICE" --width 1080 --height 1920
-          cd ..
+          python -u render_shorts.py
           mkdir -p "output/$PROJECT/rendered"
           cp -a "video-agent/projects/$VIDEO_PROJECT/out/." "output/$PROJECT/rendered/"
           python - <<'PY'
