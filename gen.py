@@ -147,11 +147,12 @@ def build_prompt(project, cfg: dict, ctx: dict, style_text: str, n_words: int, n
         n = len(project.products)
         sections = ("Shorts list structure: hook (one very short buyer-facing line), then "
                     + ", ".join(f"product_{i}" for i in range(1, n + 1))
-                    + " (one ultra-concise spoken product name or identifier per pick, in the exact supplied order), "
+                    + " (one concise spoken line per pick, in the exact supplied order: say the product name, then its 2-3 strongest distinct pros/features, each grounded in that product's FACTS; prioritize practical buyer benefits, not generic adjectives), "
                     "then verdict (the ONLY spoken close, exactly: 'Check the comments for the links.'). "
                     "The finished video must stay under 30 seconds INCLUDING pauses, transitions and end card. "
-                    "Do not write mini-reviews, product descriptions, comparisons or a winner. The visual renderer supplies feature callouts "
-                    "from each product's own pros/specs; keep narration minimal so every product gets screen time.")
+                    "Keep each product line to roughly 8-11 words; cut filler, repeated wording, setup, explanations and unnecessary context. "
+                    "Do not write mini-reviews, long descriptions, comparisons or a winner. Do not spend narration time merely reading product names. "
+                    "Use the 2-3 most useful fact-backed pros/features for every product, not just visual callouts.")
         prod_rule = ("\\n- This is a creator-supplied Top-N list with " + str(n) + " products. "
                      "Include EVERY product exactly once and in the exact supplied order. Never truncate to three. "
                      "Treat them as list entries, not a head-to-head test. Use only each product's own facts. "
