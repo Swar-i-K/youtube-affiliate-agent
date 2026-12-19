@@ -96,6 +96,27 @@ jobs:
           print("Shorts affiliate disclosure will appear in upload metadata, not in the video.")
           PY
 
+      - name: Disable automatic subscribe and share outro in Shorts renderer
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          path = Path("video-agent/adagent/scriptgen.py")
+          source = path.read_text(encoding="utf-8")
+          old = '    tail = [outro] if outro else []'
+          new = '''    # Shorts narration already contains the single comments-link CTA from youtube-affiliate-agent.
+              # Never append the renderer's automatic like/share/subscribe outro.
+              if __import__("os").environ.get("SHORTS_FORMAT", "").lower() in ("1", "true", "yes"):
+                  tail = []
+              else:
+                  tail = [outro] if outro else []'''
+          if source.count(old) != 1:
+              raise SystemExit("Expected one automatic outro assembly point; refusing unsafe patch.")
+          path.write_text(source.replace(old, new), encoding="utf-8")
+          print("Automatic subscribe/share outro disabled for Shorts only.")
+          PY
+
       - name: Validate project and fetch only its LFS media
         shell: bash
         run: |
