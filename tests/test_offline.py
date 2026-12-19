@@ -459,6 +459,117 @@ def test_winner_needs_three_hands_on_notes_each():
     assert s["status"] == "success"
 
 
+
+# ------------------------------------------------------------------ Shorts
+class FakeShortsLLM:
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, prompt, model, max_tokens, temperature=0.3):
+        self.calls.append(prompt)
+        if "product_1" in prompt and "comparison_points" in prompt:
+            data = {
+                "title": "Door Draft Stopper: Two Products Compared",
+                "description_intro": "A concise door draft stopper comparison based on product facts.",
+                "tags": ["door draft stopper", "foam door seal", "brush door sweep"],
+                "hashtags": ["#DoorDraftStopper", "#DoorSeal", "#HomeTips"],
+                "segments": [
+                    seg("product_1",
+                        "FrostGuard Under Door Draft Stopper 36 Inch uses a foam core for gaps up to 2 inches and an adhesive strip that needs no tools.",
+                        "spec", prod="1"),
+                    seg("product_2",
+                        "SnugSeal Brush Door Sweep 40 Inch uses a brush strip for gaps up to 3 inches and a screw-free adhesive mount.",
+                        "spec", prod="2"),
+                ],
+            }
+            data["segments"][0]["fact_refs"] = [
+                "Foam core fits gaps up to 2 inches",
+                "Adhesive strip, no tools needed",
+            ]
+            data["segments"][1]["fact_refs"] = [
+                "Brush strip covers gaps up to 3 inches",
+                "Screw-free adhesive mount",
+            ]
+            return json.dumps(data)
+        data = {
+            "title": "Door Draft Stopper: FrostGuard Quick Look",
+            "description_intro": "A concise door draft stopper overview based on product facts.",
+            "tags": ["door draft stopper", "foam door seal", "renter friendly"],
+            "hashtags": ["#DoorDraftStopper", "#DoorSeal", "#HomeTips"],
+            "segments": [
+                seg("features",
+                    "FrostGuard Under Door Draft Stopper 36 Inch uses a foam core that fits gaps up to 2 inches.",
+                    "spec", kws=["door draft stopper"], p=1),
+                seg("features",
+                    "Its adhesive strip needs no tools for installation.",
+                    "claim", p=1),
+            ],
+        }
+        data["segments"][0]["fact_refs"] = ["Foam core fits gaps up to 2 inches"]
+        data["segments"][1]["fact_refs"] = ["Adhesive strip, no tools needed"]
+        return json.dumps(data)
+
+
+def run_shorts(root, name, fake):
+    cfg = copy.deepcopy(main.load_config(root / "config.yaml"))
+    cfg["length"] = "shorts"
+    return run_proj(root, name, fake, cfg)
+
+
+def test_single_shorts_keeps_product_facts_and_one_final_cta():
+    root = make_repo(with_compare=False)
+    fake = FakeShortsLLM()
+    summary, out = run_shorts(root, "B0TEST0001", fake)
+    assert summary["status"] == "success", summary
+    script = json.loads((out / "B0TEST0001" / "script.json").read_text())
+    spoken = script["segments"]
+    assert len(spoken) >= 3
+    assert "FrostGuard Under Door Draft Stopper 36 Inch" in spoken[0]["text"]
+    assert spoken[-1]["text"] == "The link is in the comments."
+    assert sum(x["text"] == "The link is in the comments." for x in spoken) == 1
+    assert sum(len(x.get("fact_refs") or []) for x in spoken[:-1]) >= 2
+    assert not any(x["section"] in {"hook", "context", "overview", "who_for", "verdict"} for x in spoken[:-1])
+
+
+def test_compare_shorts_covers_every_product_in_supplied_order():
+    root = make_repo()
+    fake = FakeShortsLLM()
+    summary, out = run_shorts(root, "COMPARE-DRAFTS", fake)
+    assert summary["status"] == "success", summary
+    script = json.loads((out / "COMPARE-DRAFTS" / "script.json").read_text())
+    spoken = script["segments"]
+    products = [x for x in spoken if x["section"].startswith("product_")]
+    assert [x["section"] for x in products] == ["product_1", "product_2"]
+    assert "FrostGuard Under Door Draft Stopper 36 Inch" in products[0]["text"]
+    assert "SnugSeal Brush Door Sweep 40 Inch" in products[1]["text"]
+    assert spoken[-1]["text"] == "The links are in the comments."
+    assert all(2 <= len(x["fact_refs"]) <= 5 for x in products)
+
+
+def test_shorts_quality_gate_rejects_cta_only_and_preserves_ordinary_like():
+    root = make_repo(with_compare=False)
+    p = proj.load_project(root, "B0TEST0001")
+    cta_only = [{"id": "1", "section": "verdict", "text": "The link is in the comments.", "fact_refs": []}]
+    assert "no product narration survived Shorts cleanup" in scriptgen.shorts_issues(cta_only, p)
+    candidate = seg("features", "It looks like a practical fit for this door.")
+    kept = scriptgen.enforce_shorts_cta([candidate], p)
+    assert any("looks like" in x["text"] for x in kept)
+
+
+def test_list_project_preserves_creator_supplied_product_order():
+    root = make_repo(with_compare=False)
+    third = FACTS_A.replace("B0TEST0001", "B0TEST0003").replace("FrostGuard", "ThirdBrand").replace(
+        "FrostGuard Under Door Draft Stopper 36 Inch", "ThirdBrand Door Draft Stopper")
+    d = root / "projects" / "B0TEST0003"
+    d.mkdir()
+    (d / "facts.yaml").write_text(third)
+    list_dir = root / "projects" / "TOP-THREE"
+    list_dir.mkdir()
+    (list_dir / "list.yaml").write_text("products: [B0TEST0002, B0TEST0001, B0TEST0003]\\norder: countdown\\n")
+    p = proj.load_project(root, "TOP-THREE")
+    assert [x.name for x in p.products] == ["B0TEST0002", "B0TEST0001", "B0TEST0003"]
+
+
 # ------------------------------------------------------------------ failures
 def test_no_api_key_fails_clearly_without_writing_a_script():
     root = make_repo()
