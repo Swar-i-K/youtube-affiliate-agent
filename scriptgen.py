@@ -144,7 +144,7 @@ def build_prompt(project, cfg: dict, ctx: dict, style_text: str, n_words: int, n
     if project.conf.get("shorts_source_kind") == "list":
         n = len(project.products)
         sections = ("Shorts list structure: start immediately with product one; no hook, intro, context, transition, recap or sign-off. Cover EVERY pick in exact supplied order. Use exactly one concise spoken sentence per product, saying its full product name and 2–5 distinct useful fact-backed features, practical benefits or buying reasons. End with exactly one CTA. "
-                    "This is a hard 30-second maximum, including the CTA. Aim for a natural 20-30 second read, never over 30 seconds. Give every product at least two distinct useful fact-backed features; compress wording, not product coverage. Product facts get the time; do not spend time on channel promotion, introductions, transitions or summaries. "
+                    "This is a hard 30-second maximum, including the CTA. Aim for a natural 20-30 second read, never over 30 seconds. Give every product at least two distinct useful fact-backed features. For a five-product list, aim for about 60–68 spoken words total including the CTA; compress wording, not product coverage. Product facts get the time; do not spend time on channel promotion, introductions, transitions or summaries. "
                     "No greetings, requests to like/share/subscribe/follow, thank-you notes, recap phrases, affiliate disclosures, affiliate URLs, Amazon mentions or promotional callouts. "
                     "The final and ONLY spoken CTA must be exactly: 'Check the comments for the links.'")
         schema_extra = '"comparison_points": [],'
@@ -533,6 +533,10 @@ def make_script(project, cfg: dict, style_text: str) -> dict:
         # All ranked-list Shorts, including five-product lists, must fit within 30 seconds.
         lo, hi, target = 0.25, 0.50, 0.45
     n_words, n_lines = target_words(cfg, target)
+    if cfg.get("length") == "shorts" and project.conf.get("shorts_source_kind") == "list":
+        # Reserve enough words for two useful buying points per product plus the final CTA.
+        n_words = max(n_words, 12 * len(project.products) + 8)
+        n_lines = len(project.products) + 1
     notes = []
     prompt = build_prompt(project, cfg, ctx, style_text, n_words, n_lines)
     raw = _ask(prompt, cfg)
