@@ -518,6 +518,9 @@ def make_script(project, cfg: dict, style_text: str) -> dict:
     ctx = build_context(project)
     key, preset = preset_for(project, cfg)
     lo, hi, target = preset["min_minutes"], preset["max_minutes"], preset["target_minutes"]
+    if cfg.get("length") == "shorts" and project.conf.get("shorts_source_kind") == "list":
+        # Ranked list narration needs room for a brief intro and 1-2 useful sentences per product.
+        target = min(2.85, max(0.70, 0.22 + 0.28 * len(project.products)))
     n_words, n_lines = target_words(cfg, target)
     notes = []
     prompt = build_prompt(project, cfg, ctx, style_text, n_words, n_lines)
