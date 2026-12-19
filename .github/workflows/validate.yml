@@ -39,8 +39,17 @@ jobs:
           python - <<'PY'
           import yaml
           for path in (".github/workflows/youtube.yml", ".github/workflows/validate.yml"):
-              data = yaml.safe_load(open(path, encoding="utf-8"))
+              data = yaml.load(open(path, encoding="utf-8"), Loader=yaml.BaseLoader)
               assert isinstance(data, dict) and "jobs" in data, path
+          youtube = yaml.load(open(".github/workflows/youtube.yml", encoding="utf-8"), Loader=yaml.BaseLoader)
+          assert "workflow_dispatch" in youtube.get("on", {}), "Shorts workflow must remain manually runnable"
+          steps = youtube["jobs"]["create-shorts"]["steps"]
+          names = [step.get("name", "") for step in steps]
+          assert any("Patch Shorts renderer" in name for name in names), "Missing Shorts renderer patch"
+          assert any("Disable affiliate disclosure" in name for name in names), "Missing Shorts disclosure suppression"
+          patch = next(step["run"] for step in steps if "Patch Shorts renderer" in step.get("name", ""))
+          assert "scriptgen.py" in patch and 'segment.get("section") != "outro"' in patch
+          assert "tail = []" in patch, "Renderer must not append a default Shorts outro"
           PY
       - name: Compile Python modules
         run: |
