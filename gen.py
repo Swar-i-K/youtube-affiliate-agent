@@ -208,7 +208,8 @@ HARD RULES
 - asset_ids: 1-3 ids from AVAILABLE FOOTAGE that match what the line says; [] if none fits. Never describe something the footage does not show.
 - visual: one short direction of what the viewer sees (no faces, no prices, no star ratings, no Amazon pages, no other brands).
 - Keywords: put the primary keyword in the title, in the description_intro, and in at least 2 narration lines (one within the first 5 lines). Work each secondary keyword into 1-2 relevant lines. Never stuff, and never let a keyword imply a claim FACTS do not support.
-- Do not write a disclosure line; it is added automatically. For every Shorts type (single, VS/comparison and list), the ONLY permitted spoken CTA/closing line is exactly the one specified in that type's Shorts structure. Never ask viewers to subscribe, like or share. Never use recap/sign-off phrases such as "that was the rundown", "that's the rundown", "that's our list", "thanks for watching", or "that's it". Do not add any other closing words.{prod_rule}
+- Do not write an affiliate disclosure, affiliate URL, Amazon Associates mention, or promotional callout in narration, onscreen text or visual directions. Affiliate links/disclosure belong only in the upload description and pinned comment, never inside the video.
+- For every Shorts type (single, VS/comparison and list), the ONLY permitted spoken CTA/closing line is exactly the one specified in that type's Shorts structure. Never ask viewers to subscribe, like or share. Never include thank-you messages (including "thank you", "thanks for watching", or similar), recap/sign-off phrases such as "that was the rundown", "that's the rundown", "that's our list", or "that's it". Do not add any other closing words.{prod_rule}
 """
 
 
@@ -492,12 +493,12 @@ def enforce_shorts_cta(segs: list, project) -> list:
         cta = "Check the comments for the links."
 
     banned = re.compile(
-        r"\bsubscribe\b|\bthat(?:'s| is| was) the rundown\b|"
-        r"\bthat was the rundown\b|\bthanks for watching\b|"
+        r"\bsubscribe\b|\bthank(?:s| you)\b|"
+        r"\bthat(?:'s| is| was) the rundown\b|"
         r"\bthat's our list\b|\bthat's the list\b",
         re.I,
     )
-    cta_pattern = re.compile(r"\bcheck the comments for the links?\b", re.I)
+    cta_pattern = re.compile(r"\bcheck(?: the)? comments? for(?: the)? links?\b", re.I)
     kept = [x for x in segs if not banned.search(x["text"]) and not cta_pattern.search(x["text"])]
     kept.append({
         "id": "",
