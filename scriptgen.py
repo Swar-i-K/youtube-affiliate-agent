@@ -134,7 +134,7 @@ def build_prompt(project, cfg: dict, ctx: dict, style_text: str, n_words: int, n
                         'Do NOT pick a winner; say which kind of buyer each product suits. Words like better, best, wins, beats are not allowed.')
                      + '\n- "product" is "1", "2" or "3" for a line about ONE product (its own product_N section always uses that number) and "all" otherwise.')
     if cfg.get("length") == "shorts" and project.kind == "single":
-        sections = ("Shorts structure: open immediately with a short buyer problem/use-case hook; name the product; give 2-5 concise, useful, fact-backed features or practical buying reasons in natural spoken sentences; finish with the single required comments CTA. "
+        sections = ("Shorts structure: start immediately with the full product name; no hook, intro, context, recap or sign-off. Give 2–5 concise, useful, fact-backed features, practical benefits or buying reasons in natural spoken sentences; finish with the single required comments CTA. "
                     "No greetings, channel promotion, affiliate promotion, Amazon mentions, prices, or unnecessary explanation. "
                     "The final and ONLY spoken CTA must be exactly: 'The link is in the comments.'")
     elif cfg.get("length") == "shorts" and project.kind == "compare":
@@ -143,7 +143,7 @@ def build_prompt(project, cfg: dict, ctx: dict, style_text: str, n_words: int, n
                     "The final and ONLY spoken CTA must be exactly: 'The links are in the comments.' Avoid unsupported head-to-head claims.")
     if project.conf.get("shorts_source_kind") == "list":
         n = len(project.products)
-        sections = ("Shorts list structure matching a ranked product countdown: cover EVERY pick in exact supplied order. Use one short spoken sentence per product: say its name and the most useful two to five useful fact-backed features or practical buying reasons, compressed into concise natural speech. Keep the buyer-problem hook to one brief sentence and use exactly one closing CTA. "
+        sections = ("Shorts list structure: start immediately with product one; no hook, intro, context, transition, recap or sign-off. Cover EVERY pick in exact supplied order. Use exactly one concise spoken sentence per product, saying its full product name and 2–5 distinct useful fact-backed features, practical benefits or buying reasons. End with exactly one CTA. "
                     "This is a hard 30-second maximum, including the CTA. Aim for a natural 20-30 second read, never over 30 seconds. Give every product at least two distinct useful fact-backed features; compress wording, not product coverage. Product facts get the time; do not spend time on channel promotion, introductions, transitions or summaries. "
                     "No greetings, requests to like/share/subscribe/follow, thank-you notes, recap phrases, affiliate disclosures, affiliate URLs, Amazon mentions or promotional callouts. "
                     "The final and ONLY spoken CTA must be exactly: 'Check the comments for the links.'")
@@ -500,6 +500,12 @@ def enforce_shorts_cta(segs: list, project) -> list:
     )
     cta_pattern = re.compile(r"\bcheck(?: the)? comments? for(?: the)? links?\b", re.I)
     kept = [x for x in segs if not banned.search(x["text"]) and not cta_pattern.search(x["text"])]
+    if project.kind == "compare":
+        # Shorts contain only product-specific narration; no hook, context, transition or recap.
+        kept = [x for x in kept if re.fullmatch(r"product_\\d+", x["section"])]
+    else:
+        # Single-product Shorts start with useful product information, not an intro.
+        kept = [x for x in kept if x["section"] in {"features", "in_use", "limits"}]
     kept.append({
         "id": "",
         "section": "verdict",
