@@ -80,6 +80,22 @@ jobs:
           path: video-agent
           lfs: false
 
+      - name: Disable affiliate disclosure overlays for Shorts render
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          path = Path("video-agent/adagent/cli.py")
+          source = path.read_text(encoding="utf-8")
+          old = 'cfg["disclosure"]["mode"] = "on_screen"'
+          new = 'cfg["disclosure"]["mode"] = "description_only"'
+          if source.count(old) != 1:
+              raise SystemExit("Expected Shorts-only on-screen disclosure setting exactly once; refusing unsafe patch.")
+          path.write_text(source.replace(old, new), encoding="utf-8")
+          print("Shorts affiliate disclosure will appear in upload metadata, not in the video.")
+          PY
+
       - name: Validate project and fetch only its LFS media
         shell: bash
         run: |
