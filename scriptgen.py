@@ -338,12 +338,15 @@ def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
         if rules.BRAND_VOICE.search(text):
             fix.append("speaks as the brand (we/our/us); you are the creator, not the brand")
         if rules.FIRST_PERSON.search(text):
-            if project.kind == "single":
-                has = ctx["handson"]["1"] > 0
+            if cfg.get("length") == "shorts":
+                fix.append("Shorts narration must not claim first-person testing or personal use")
             else:
-                has = (ctx["handson"].get(prod, 0) > 0) if prod != "all" else project.pick_ok
-            if not has:
-                fix.append("first person without hands_on_notes to support it")
+                if project.kind == "single":
+                    has = ctx["handson"]["1"] > 0
+                else:
+                    has = (ctx["handson"].get(prod, 0) > 0) if prod != "all" else project.pick_ok
+                if not has:
+                    fix.append("first person without hands_on_notes to support it")
         if project.kind == "compare" and not project.pick_ok and rules.WINNER_WORDS.search(text):
             fix.append("picks a winner but not every product has 3+ hands_on_notes")
         source = s.get("source") if s.get("source") in SOURCES else "general"
@@ -363,11 +366,17 @@ def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
             elif not shorts_text_supported(text, fact_refs, project.facts if project.kind == "single" else project.products[int(prod) - 1].facts):
                 fix.append("narration is not supported by its cited fact_refs")
         if source == "claim" and not rules.ATTRIBUTION.search(text):
-            warn.append("brand claim without attribution (the brand says / designed to)")
+            if cfg.get("length") == "shorts":
+                fix.append("manufacturer claims must be attributed (for example, 'the brand says' or 'the listing states')")
+            else:
+                warn.append("brand claim without attribution (the brand says / designed to)")
         low = text.lower()
         for a in rules.ABSOLUTES:
             if a in low and a not in ctx["facts_blob"].lower():
-                warn.append(f"absolute wording '{a}' is not in the facts")
+                if cfg.get("length") == "shorts" and a not in " ".join(fact_refs).lower():
+                    fix.append(f"uses unsupported absolute wording '{a}'")
+                else:
+                    warn.append(f"absolute wording '{a}' is not in the facts")
         for u in ctx["unusable"]:
             if rules.count_phrase(text, u):
                 fix.append(f"uses the keyword '{u}', which the facts do not support")
