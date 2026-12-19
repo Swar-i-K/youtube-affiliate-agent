@@ -96,6 +96,26 @@ jobs:
           print("Shorts affiliate disclosure will appear in upload metadata, not in the video.")
           PY
 
+      - name: Allow reference-style ranked Shorts up to three minutes
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          path = Path("video-agent/adagent/cli.py")
+          source = path.read_text(encoding="utf-8")
+          old = '''    if key == "shorts" and project.compare and project.compare["kind"] == "list":
+          cfg["length"].update({"min_minutes": 0.05, "max_minutes": 0.49, "target_minutes": 0.42})'''
+          new = '''    if key == "shorts" and project.compare and project.compare["kind"] == "list":
+          count = len(project.compare.get("products", []))
+          target = min(2.85, max(0.70, 0.22 + 0.28 * count))
+          cfg["length"].update({"min_minutes": 0.05, "max_minutes": 2.95, "target_minutes": target})'''
+          if source.count(old) != 1:
+              raise SystemExit("Expected the old 30-second list limit exactly once; refusing unsafe patch.")
+          path.write_text(source.replace(old, new), encoding="utf-8")
+          print("Ranked Shorts length now scales with product count, up to the 3-minute Shorts limit.")
+          PY
+
       - name: Disable automatic subscribe and share outro in Shorts renderer
         shell: bash
         run: |
