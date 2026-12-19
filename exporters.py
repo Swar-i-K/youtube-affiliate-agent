@@ -28,7 +28,7 @@ def script_to_md(script: dict, project) -> str:
                                             enumerate(zip(project.products, project.labels), 1)))
     L += ["#", "# HOW TO EDIT: change any wording, delete a line to cut it, add a line with a new id (e.g. [n1]).",
           "# Format:  [id] narration | product: 1-9/all | callout: up to 4 words | assets: A01,A02 | p: 1-3",
-          "# The sign-off is added automatically; where the affiliate disclosure appears is set in config.yaml (disclosure: mode). Do not add prices, ratings or review quotes.",
+          "# Shorts: no affiliate disclosure, affiliate URL, Amazon Associates callout or promotional overlay inside the video. Affiliate disclosure and links stay in the upload description/pinned comment. The script has exactly one spoken comments CTA.",
           "# The workflow hands this file to the video agent as shorts_scripts/<run-id>.md; the long-form script.md is preserved.", ""]
     cur = None
     for s in script["segments"]:
@@ -125,7 +125,7 @@ def brief_md(script: dict, project, errors: list, warnings: list, today: str) ->
          f"- Estimated length **{script['estimated_minutes']} min**. The video agent's `{script['length_key']}` length accepts {lo}-{hi} min: "
          + ("choose **shorts** in its workflow's length box." if script["length_key"] == "shorts" else "choose **short** in its workflow's length box." if script["length_key"] == "short" else "leave its length on **auto**."),
          "- The workflow commits this as `shorts_scripts/<run-id>.md` and starts the vertical render. The existing long-form `script.md` is left untouched.",
-         "- The video agent adds the on-screen affiliate disclosure. The Shorts render omits the long-form sign-off.",
+         "- Shorts video contains no affiliate disclosure, affiliate URL or Amazon Associates promotional overlay. Affiliate disclosure and product links stay in the upload description/pinned comment; the spoken comments CTA appears exactly once.",
          "- Give the video agent the SAME `facts.yaml` (and `compare.yaml`) as this agent used."]
     if warnings:
         L += ["", "### Warnings about your facts", *[f"- {w}" for w in warnings]]
