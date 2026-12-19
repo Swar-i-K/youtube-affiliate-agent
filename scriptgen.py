@@ -607,7 +607,7 @@ def enforce_shorts_cta(segs: list, project) -> list:
         re.I,
     )
     cta_pattern = re.compile(
-        r"\b(?:the )?links? (?:are|is) (?:in|below|down in) (?:the )?(?:comments?|pinned comments?|description|bio)\b|"
+        r"\b(?:the )?(?:product )?links? (?:are|is) (?:in|below|down in) (?:the )?(?:comments?|pinned comments?|description|bio)\b|"
         r"\b(?:check|see|look at) (?:the )?(?:comments?|pinned comments?|description|bio)(?:\s+(?:for|to find)\s+(?:the )?links?)?\b|"
         r"\b(?:the )?links? (?:are|is) below\b|"
         r"\b(?:product )?links? (?:below|in the description|in the pinned comment)\b|"
