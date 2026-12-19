@@ -626,7 +626,8 @@ def make_script(project, cfg: dict, style_text: str) -> dict:
     key, preset = preset_for(project, cfg)
     lo, hi, target = preset["min_minutes"], preset["max_minutes"], preset["target_minutes"]
     if cfg.get("length") == "shorts":
-        # Every Shorts format uses the same 30-second hard cap.
+        # Shorts use tighter gaps; this leaves room for full product names and 2 facts per pick.
+        cfg["timing"].update({"lead_in": 0.20, "tail": 2.00, "pause_sentence": 0.12, "pause_section": 0.04})
         lo, hi, target = 0.10, 0.50, 0.42
     n_words, n_lines = target_words(cfg, target)
     if cfg.get("length") == "shorts" and project.kind == "compare":
