@@ -657,8 +657,10 @@ def test_shorts_quality_gate_rejects_cta_only_and_preserves_ordinary_like():
     cta_only = [{"id": "1", "section": "verdict", "text": "The link is in the comments.", "fact_refs": []}]
     assert "no product narration survived Shorts cleanup" in shorts_gen.shorts_issues(cta_only, p)
     candidate = seg("features", "It looks like a practical fit for this door.")
-    kept = shorts_gen.enforce_shorts_cta([candidate], p)
+    extra_cta = seg("features", "The product link is in the description.")
+    kept = shorts_gen.enforce_shorts_cta([candidate, extra_cta], p)
     assert any("looks like" in x["text"] for x in kept)
+    assert not any("description" in x["text"].lower() for x in kept[:-1])
 
 
 # ------------------------------------------------------------------ failures
