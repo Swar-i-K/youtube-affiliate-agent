@@ -253,7 +253,7 @@ jobs:
           config["cta"]["outro"] = False
           config.setdefault("disclosure", {})["mode"] = "description_only"
           path.write_text(yaml.safe_dump(config, sort_keys=False, allow_unicode=True), encoding="utf-8")
-          print("Local render copy: 1080x1920; no auto intro/outro; no in-video affiliate disclosure.")
+          print("Local render copy: 1080x1920 and no auto intro/outro; render_shorts.py enforces description-only disclosure after renderer preparation.")
           PY
 
       - name: Render Shorts locally with public video-agent code
