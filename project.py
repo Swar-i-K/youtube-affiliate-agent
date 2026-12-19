@@ -154,9 +154,7 @@ def load_project(root: Path, name: str) -> Project:
     if list_mode:
         if not 3 <= len(ids) <= 10:
             raise ProjectError(f"projects/{name}/list.yaml must list 3 to 10 product folders (found {len(ids)}).")
-        order = str(conf.get("order", "countdown")).strip().lower()
-        if order == "countdown":
-            ids.reverse()
+        # Preserve the exact product order supplied in list.yaml.
         conf["shorts_source_kind"] = "list"
     elif not 2 <= len(ids) <= 3:
         raise ProjectError(f"projects/{name}/compare.yaml must list 2 to 3 product folders (found {len(ids)}).")
