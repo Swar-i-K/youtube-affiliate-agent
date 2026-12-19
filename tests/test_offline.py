@@ -277,6 +277,34 @@ def test_link_amazon_affiliate_url_is_accepted():
     assert not errors
 
 
+
+def test_shorts_cta_is_the_only_closing_prompt():
+    from types import SimpleNamespace
+
+    single = [
+        {"section": "hook", "text": "Need a brighter work area?"},
+        {"section": "verdict", "text": "That was the rundown. Please like, share and subscribe!"},
+        {"section": "verdict", "text": "Thanks for watching. Check comments for the link."},
+    ]
+    cleaned = gen.enforce_shorts_cta(single, SimpleNamespace(kind="single"))
+    spoken = " ".join(x["text"] for x in cleaned)
+    assert spoken == "Need a brighter work area? Check the comments for the link."
+    assert spoken.count("Check the comments for the link.") == 1
+    assert not any(re.search(r"\\b(subscribe|share|like|follow|thanks?)\\b|rundown", x["text"], re.I) for x in cleaned)
+
+    products = [SimpleNamespace(name=f"P{i}") for i in range(5)]
+    listing = [
+        {"section": "hook", "text": "Here are five practical picks."},
+        *[{"section": f"product_{i}", "text": f"Pick {i} has useful features."} for i in range(1, 6)],
+        {"section": "verdict", "text": "That is the list. Subscribe for more."},
+    ]
+    cleaned = gen.enforce_shorts_cta(listing, SimpleNamespace(kind="list", products=products))
+    spoken = " ".join(x["text"] for x in cleaned)
+    assert spoken.endswith("Check the comments for the links.")
+    assert all(f"Pick {i}" in spoken for i in range(1, 6))
+    assert "subscribe" not in spoken.lower() and "That is the list" not in spoken
+
+
 def test_shorts_tags_respect_youtube_500_character_limit():
     tags = [f"keyword{i:02d}" + "x" * 30 for i in range(12)]
     cleaned = gen.clean_tags(tags, {"unusable": [], "usable": []})
