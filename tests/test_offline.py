@@ -563,6 +563,36 @@ def test_single_shorts_keeps_product_facts_and_one_final_cta():
     assert not any(x["section"] in {"hook", "context", "overview", "who_for"} for x in spoken[:-1])
 
 
+class FakeListShortsLLM:
+    def __call__(self, prompt, model, max_tokens, temperature=0.3):
+        return json.dumps({
+            "title": "Door Draft Stopper: Three Practical Picks",
+            "description_intro": "Three door draft stopper picks compared using product facts.",
+            "tags": ["door draft stopper", "door sweep", "foam draft stopper"],
+            "hashtags": ["#DoorDraftStopper", "#DoorSweep", "#HomeTips"],
+            "segments": [
+                {
+                    **seg("product_1",
+                          "SnugSeal Brush Door Sweep 40 Inch: brand says brush covers 3-inch gaps; listing says screw-free adhesive.",
+                          "claim", prod="1"),
+                    "fact_refs": ["Brush strip covers gaps up to 3 inches", "Screw-free adhesive mount"],
+                },
+                {
+                    **seg("product_2",
+                          "FrostGuard Under Door Draft Stopper 36 Inch: brand says foam fits 2-inch gaps; listing says no-tools adhesive.",
+                          "claim", prod="2"),
+                    "fact_refs": ["Foam core fits gaps up to 2 inches", "Adhesive strip, no tools needed"],
+                },
+                {
+                    **seg("product_3",
+                          "ThirdBrand Under Door Draft Stopper 36 Inch: brand says foam fits 2-inch gaps; listing says no-tools adhesive.",
+                          "claim", prod="3"),
+                    "fact_refs": ["Foam core fits gaps up to 2 inches", "Adhesive strip, no tools needed"],
+                },
+            ],
+        })
+
+
 def test_compare_shorts_covers_every_product_in_supplied_order():
     root = make_repo()
     summary, out = run_shorts(root, "COMPARE-DRAFTS", FakeShortsLLM(compare=True))
@@ -592,6 +622,30 @@ def test_shorts_rejects_first_person_and_unattributed_claims():
     cleaned = shorts_gen.validate_segments(raw, p, ctx, cfg)
     assert any("first-person" in issue for issue in cleaned[0]["fix"])
     assert any("must be attributed" in issue for issue in cleaned[1]["fix"])
+
+
+def test_ranked_list_shorts_preserves_all_products_and_order_under_30_seconds():
+    root = make_repo(with_compare=False)
+    third = FACTS_A.replace("B0TEST0001", "B0TEST0003").replace("FrostGuard", "ThirdBrand").replace(
+        "FrostGuard Under Door Draft Stopper 36 Inch", "ThirdBrand Under Door Draft Stopper 36 Inch")
+    third_dir = root / "projects" / "B0TEST0003"
+    third_dir.mkdir()
+    (third_dir / "facts.yaml").write_text(third)
+    list_dir = root / "projects" / "TOP-THREE"
+    list_dir.mkdir()
+    (list_dir / "list.yaml").write_text("products: [B0TEST0002, B0TEST0001, B0TEST0003]\norder: countdown\n")
+
+    summary, out = run_shorts(root, "TOP-THREE", FakeListShortsLLM())
+    assert summary["status"] == "success", summary
+    script = json.loads((out / "TOP-THREE" / "script.json").read_text())
+    products = [x for x in script["segments"] if x["section"].startswith("product_")]
+    assert [x["section"] for x in products] == ["product_1", "product_2", "product_3"]
+    assert "SnugSeal Brush Door Sweep 40 Inch" in products[0]["text"]
+    assert "FrostGuard Under Door Draft Stopper 36 Inch" in products[1]["text"]
+    assert "ThirdBrand Under Door Draft Stopper 36 Inch" in products[2]["text"]
+    assert script["segments"][-1]["text"] == "The links are in the comments."
+    assert script["estimated_minutes"] <= 0.5
+    assert all(2 <= len(x["fact_refs"]) <= 5 for x in products)
 
 
 def test_shorts_quality_gate_rejects_cta_only_and_preserves_ordinary_like():
