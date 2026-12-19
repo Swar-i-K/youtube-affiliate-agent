@@ -229,20 +229,9 @@ jobs:
           list_file = target / "list.yaml"
           if list_file.exists():
               data = yaml.safe_load(list_file.read_text(encoding="utf-8")) or {}
-              products = list(data.get("products") or [])
+              products = data.get("products") or []
               if not 3 <= len(products) <= 10:
                   raise SystemExit(f"List Shorts require 3–10 products; found {len(products)}.")
-              compare = {
-                  "title": f"Top {len(products)} " + str(data.get("category") or "product") + " picks",
-                  "category": data.get("category", ""),
-                  "audience": data.get("audience", ""),
-                  "keywords": data.get("keywords", []),
-                  "products": products,
-              }
-              (target / "compare.yaml").write_text(
-                  yaml.safe_dump(compare, sort_keys=False, allow_unicode=True), encoding="utf-8"
-              )
-              list_file.unlink()
 
           shutil.copy2(Path("output") / name / "script.md", target / "script.md")
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
