@@ -58,8 +58,12 @@ jobs:
       PROJECT: ${{ inputs.project }}
       SHORTS_RUN_ID: ${{ github.run_id }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-      VIDEO_AGENT_TOKEN: ${{ secrets.VIDEO_AGENT_TOKEN }}
-      GH_TOKEN: ${{ secrets.VIDEO_AGENT_TOKEN }}
+      # Rendering runs from the public video-agent source inside this workflow.
+      # Add only the provider keys you use as secrets in this repository.
+      ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      INWORLD_API_KEY: ${{ secrets.INWORLD_API_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       TEMPLATE: ${{ inputs.template }}
       VOICE: ${{ inputs.voice }}
       ALLOW_INWORLD: ${{ inputs.allow_inworld_paid_tts }}
@@ -73,7 +77,6 @@ jobs:
         with:
           repository: Swar-i-K/amazon-video-agent
           ref: main
-          token: ${{ secrets.VIDEO_AGENT_TOKEN }}
           path: video-agent
           lfs: false
 
@@ -165,8 +168,6 @@ jobs:
                           match = re.match(r"\s*-\s*([A-Za-z0-9_-]{3,40})", clean)
                       if match:
                           ids.append(match.group(1))
-              if config_name == "list.yaml":
-                  ids = ids[:3]
               for asin in ids:
                   product = src / asin
                   if not product.is_dir():
@@ -194,7 +195,7 @@ jobs:
           LENGTH: shorts
         run: python main.py
 
-      - name: Hand script to video agent and trigger vertical render
+      - name: Prepare a private local Shorts render project
         shell: bash
         run: |
           set -euo pipefail
@@ -202,67 +203,65 @@ jobs:
           python - <<'PY'
           import hashlib, os, shutil, yaml
           from pathlib import Path
+
           name = os.environ["PROJECT"]
           run_id = os.environ["SHORTS_RUN_ID"]
-          repo = Path("video-agent/projects")
-          source = repo / name
-          video_name = name
-          list_file = source / "list.yaml"
+          projects = Path("video-agent/projects")
+          source = projects / name
+          if not source.is_dir():
+              raise SystemExit(f"Source project disappeared: {source}")
+
+          suffix = hashlib.sha1((name + ":" + run_id).encode()).hexdigest()[:10].upper()
+          video_name = "SHORTS-" + suffix
+          target = projects / video_name
+          shutil.copytree(
+              source, target, dirs_exist_ok=True,
+              ignore=shutil.ignore_patterns("out", ".cache", "asset_usage.json", "script.md")
+          )
+
+          list_file = target / "list.yaml"
           if list_file.exists():
               data = yaml.safe_load(list_file.read_text(encoding="utf-8")) or {}
-              products = data.get("products", [])
-              order = str(data.get("order", "countdown")).lower()
-              chosen = list(products)
-              if order == "countdown":
-                  chosen = list(reversed(chosen))
-              suffix = hashlib.sha1((name + ":" + run_id).encode()).hexdigest()[:10].upper()
-              video_name = "SHORTS-" + suffix
-              target = repo / video_name
-              target.mkdir(parents=True, exist_ok=True)
+              products = list(data.get("products") or [])
+              if not 3 <= len(products) <= 10:
+                  raise SystemExit(f"List Shorts require 3–10 products; found {len(products)}.")
               compare = {
-                  "title": f"Top {len(chosen)} " + str(data.get("category") or "product") + " picks",
+                  "title": f"Top {len(products)} " + str(data.get("category") or "product") + " picks",
                   "category": data.get("category", ""),
                   "audience": data.get("audience", ""),
                   "keywords": data.get("keywords", []),
-                  "products": chosen,
+                  "products": products,
               }
-              (target / "compare.yaml").write_text(yaml.safe_dump(compare, sort_keys=False, allow_unicode=True), encoding="utf-8")
-          script_rel = "shorts_scripts/" + run_id + "-" + hashlib.sha1((name + run_id).encode()).hexdigest()[:8] + ".md"
-          script_path = Path("video-agent") / script_rel
-          script_path.parent.mkdir(parents=True, exist_ok=True)
-          shutil.copy2(Path("output") / name / "script.md", script_path)
+              (target / "compare.yaml").write_text(
+                  yaml.safe_dump(compare, sort_keys=False, allow_unicode=True), encoding="utf-8"
+              )
+              list_file.unlink()
+
+          shutil.copy2(Path("output") / name / "script.md", target / "script.md")
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
               env.write("VIDEO_PROJECT=" + video_name + "\n")
-              env.write("VIDEO_SCRIPT_PATH=" + script_rel + "\n")
+          print(f"Prepared local render project: {video_name}")
           PY
-          source "$GITHUB_ENV"
+
+      - name: Render Shorts locally with public video-agent code
+        shell: bash
+        env:
+          SHORTS_FORMAT: "true"
+          INWORLD_ALLOW_PAID_TTS: ${{ inputs.allow_inworld_paid_tts }}
+          OPENROUTER_ALLOW_PAID_TTS: ${{ inputs.allow_paid_tts }}
+        run: |
+          set -euo pipefail
           cd video-agent
-          git config user.name "youtube-shorts-agent"
-          git config user.email "youtube-shorts-agent@users.noreply.github.com"
-          git add "$VIDEO_SCRIPT_PATH"
-          if [ -f "projects/$VIDEO_PROJECT/compare.yaml" ]; then git add "projects/$VIDEO_PROJECT/compare.yaml"; fi
-          git commit -m "Add Shorts project for $PROJECT" || echo "Shorts files unchanged; using existing committed version"
-          git push origin HEAD:main
-          DISPATCH_START="$(date -u +%s)"
-          gh workflow run make-video.yml --repo Swar-i-K/amazon-video-agent --ref main \
-            -f asin="$VIDEO_PROJECT" -f mode=render -f length=shorts -f template="$TEMPLATE" \
-            -f voice="$VOICE" -f shorts_format=true -f shorts_script=true -f shorts_script_path="$VIDEO_SCRIPT_PATH" \
-            -f allow_inworld_paid_tts="$ALLOW_INWORLD" -f allow_paid_tts="$ALLOW_OPENROUTER"
-          RUN_JSON="[]"
-          RUN_URL=""
-          for attempt in {1..12}; do
-            RUN_JSON="$(gh run list --repo Swar-i-K/amazon-video-agent --workflow make-video.yml --limit 5 --json databaseId,url,status,createdAt)"
-            RUN_URL="$(python -c 'import json,sys,datetime; d=json.loads(sys.stdin.read()); cutoff=int(sys.argv[1]); print(next((x["url"] for x in d if datetime.datetime.fromisoformat(x["createdAt"].replace("Z","+00:00")).timestamp() >= cutoff), ""))' "$DISPATCH_START" <<< "$RUN_JSON")"
-            if [ -n "$RUN_URL" ]; then break; fi
-            sleep 5
-          done
-          echo "$RUN_JSON" > ../output/video_agent_run.json
-          echo "### Shorts render dispatched" >> "$GITHUB_STEP_SUMMARY"
-          if [ -n "$RUN_URL" ]; then
-            echo "$RUN_URL" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "The render was dispatched. Open the amazon-video-agent Actions tab to find the new run." >> "$GITHUB_STEP_SUMMARY"
-          fi
+          python -u -m adagent render "$VIDEO_PROJECT" \
+            --length shorts --template "$TEMPLATE" --voice "$VOICE"
+          cd ..
+          mkdir -p "output/$PROJECT/rendered"
+          cp -a "video-agent/projects/$VIDEO_PROJECT/out/." "output/$PROJECT/rendered/"
+          {
+            echo "### Shorts render completed in this workflow"
+            echo "The script was generated by the YouTube agent and rendered locally from the public video-agent source."
+            echo "No files were pushed to amazon-video-agent."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Shorts script and metadata
         if: always()
