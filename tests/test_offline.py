@@ -489,10 +489,10 @@ class FakeShortsLLM:
                 "hashtags": ["#DoorDraftStopper", "#DoorSeal", "#HomeTips"],
                 "segments": [
                     seg("product_1",
-                        "FrostGuard Under Door Draft Stopper 36 Inch has a foam core the brand says fits gaps up to 2 inches; the listing says its adhesive strip needs no tools.",
+                        "FrostGuard Under Door Draft Stopper 36 Inch: the brand says its foam core fits gaps up to 2 inches; the listing says adhesive needs no tools.",
                         "claim", prod="1"),
                     seg("product_2",
-                        "SnugSeal Brush Door Sweep 40 Inch has a brush strip the brand says covers gaps up to 3 inches; the listing says its mount is screw-free.",
+                        "SnugSeal Brush Door Sweep 40 Inch: the brand says its brush covers gaps up to 3 inches; the listing says mounting is screw-free.",
                         "claim", prod="2"),
                 ],
             }
