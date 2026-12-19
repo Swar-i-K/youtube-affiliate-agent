@@ -239,17 +239,34 @@ jobs:
           print(f"Prepared local render project: {video_name}")
           PY
 
+      - name: Configure the local renderer for clean Shorts output
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import yaml
+
+          path = Path("video-agent/config.yaml")
+          config = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+          config.setdefault("video", {})["width"] = 1080
+          config["video"]["height"] = 1920
+          config.setdefault("cta", {})["intro"] = False
+          config["cta"]["outro"] = False
+          config.setdefault("disclosure", {})["mode"] = "description_only"
+          path.write_text(yaml.safe_dump(config, sort_keys=False, allow_unicode=True), encoding="utf-8")
+          print("Local render copy: 1080x1920; no auto intro/outro; no in-video affiliate disclosure.")
+          PY
+
       - name: Render Shorts locally with public video-agent code
         shell: bash
         env:
-          SHORTS_FORMAT: "true"
+          SHORTS_FORMAT: "false"
           INWORLD_ALLOW_PAID_TTS: ${{ inputs.allow_inworld_paid_tts }}
           OPENROUTER_ALLOW_PAID_TTS: ${{ inputs.allow_paid_tts }}
         run: |
           set -euo pipefail
           cd video-agent
           python -u -m adagent render "$VIDEO_PROJECT" \
-            --length shorts --template "$TEMPLATE" --voice "$VOICE"
+            --length shorts --template "$TEMPLATE" --voice "$VOICE" --width 1080 --height 1920
           cd ..
           mkdir -p "output/$PROJECT/rendered"
           cp -a "video-agent/projects/$VIDEO_PROJECT/out/." "output/$PROJECT/rendered/"
