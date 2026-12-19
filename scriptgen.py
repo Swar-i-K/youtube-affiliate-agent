@@ -135,6 +135,7 @@ def build_prompt(project, cfg: dict, ctx: dict, style_text: str, n_words: int, n
                      + '\n- "product" is "1", "2" or "3" for a line about ONE product (its own product_N section always uses that number) and "all" otherwise.')
     if cfg.get("length") == "shorts" and project.kind == "single":
         sections = ("Shorts structure: start immediately with the exact full product_name in the first spoken line; no hook, intro, context, recap or sign-off. Write 2–5 concise product-feature lines, each with practical benefits or buying reasons. Use only this product's facts. "
+                    "IMPORTANT JSON SECTION RULE: put EVERY spoken product-narration segment in section='features'. Do not use overview, hook, context, who_for, who_skip or verdict for product narration. "
                     "For EVERY narration segment, return fact_refs containing 1–2 exact, complete fact items copied verbatim from this product FACTS. The narration must accurately describe those referenced facts. Do not write a line without fact_refs. "
                     "Do not invent personal testing or first-person experience. Keep the complete spoken script, including CTA, within 30 seconds. No greetings, channel promotion, affiliate promotion, Amazon mentions, prices or unnecessary explanation. "
                     "The final and ONLY spoken CTA must be exactly: 'The link is in the comments.'")
@@ -331,6 +332,13 @@ def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
             continue
         section = str(s.get("section", "")).strip().lower()
         text = rules.clean_text(str(s.get("text", "")))
+        # Single-product Shorts use one canonical narration section. Models sometimes
+        # label fact-backed product lines "overview" or "who_for"; normalize those
+        # valid labels instead of silently deleting the product narration at cleanup.
+        if cfg.get("length") == "shorts" and project.kind == "single" and section in {
+            "hook", "context", "overview", "features", "in_use", "limits", "who_for", "who_skip"
+        }:
+            section = "features"
         if section not in order or not text:
             continue
         prod = "all"
