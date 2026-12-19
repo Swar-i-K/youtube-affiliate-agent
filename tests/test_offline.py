@@ -696,6 +696,7 @@ script["review"] = None
 print(json.dumps({"errors": errors, "bad": bad, "est": est, "lo": cfg["length"]["min_minutes"], "hi": cfg["length"]["max_minutes"],
                   "n": len(script["segments"]),
                   "sections": [s["section"] for s in script["segments"]],
+                  "assembled_sections": [s["section"] for s in segs],
                   "products": [s["section"] for s in script["segments"] if s["section"].startswith("product_")]}))
 '''
 
@@ -722,7 +723,7 @@ def test_script_md_is_read_by_the_real_video_agent():
     assert r["bad"] == [] and r["n"] >= 12
     assert abs(r["est"] - json.loads((out / "B0TEST0001" / "script.json").read_text())["estimated_minutes"]) < 0.25
     assert r["lo"] <= r["est"] <= r["hi"]
-    assert r["sections"][0] == "hook" and "verdict" in r["sections"] and r["sections"][-1] == "outro"
+    assert r["sections"][0] == "hook" and r["sections"][-1] == "verdict" and r["assembled_sections"][-1] == "outro"
     assert not [e for e in r["errors"] if "required" in e or "asin" in e]
 
 
