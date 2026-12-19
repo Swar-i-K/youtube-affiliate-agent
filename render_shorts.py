@@ -81,6 +81,18 @@ def main() -> None:
     # In-memory adapter only. No source file in amazon-video-agent is edited.
     cli.S.assemble = assemble_without_endcard
 
+    # The list showcase already carries the product name and rank. Remove the
+    # duplicate rank chip from the generic overlay layer for a cleaner callout.
+    original_build_overlays = cli.build_overlays
+
+    def build_overlays_without_duplicate_rank(*overlay_args, **overlay_kwargs):
+        if overlay_kwargs.get("kind") == "list":
+            overlay_kwargs["product_labels"] = None
+            overlay_kwargs["rank_notes"] = None
+        return original_build_overlays(*overlay_args, **overlay_kwargs)
+
+    cli.build_overlays = build_overlays_without_duplicate_rank
+
     # The video agent's ranked-list showcase has a final recap card that says
     # "PRODUCT LINKS IN THE DESCRIPTION". Keep its brief per-product callout
     # panels, but suppress that promotional recap for Shorts.
