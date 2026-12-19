@@ -619,9 +619,12 @@ def test_shorts_rejects_first_person_and_unattributed_claims():
     ]
     raw[0]["fact_refs"] = ["Foam core fits gaps up to 2 inches"]
     raw[1]["fact_refs"] = ["Adhesive strip, no tools needed"]
+    raw.append(seg("features", "This Amazon affiliate link may earn a commission.", "general", p=1))
+    raw[2]["fact_refs"] = ["Foam core fits gaps up to 2 inches"]
     cleaned = shorts_gen.validate_segments(raw, p, ctx, cfg)
     assert any("first-person" in issue for issue in cleaned[0]["fix"])
     assert any("must be attributed" in issue for issue in cleaned[1]["fix"])
+    assert any("Amazon mentions" in issue for issue in cleaned[2]["fix"])
 
 
 def test_ranked_list_shorts_preserves_all_products_and_order_under_30_seconds():
