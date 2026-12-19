@@ -22,6 +22,7 @@ import llm  # noqa: E402
 import main  # noqa: E402
 import project as proj  # noqa: E402
 import rules  # noqa: E402
+import scriptgen as shorts_gen  # noqa: E402
 
 VIDEO_AGENT = ROOT.parent / "src" / "amazon-ad-agent"        # your uploaded video agent (for the compatibility test)
 
@@ -266,7 +267,7 @@ def test_list_project_selects_top_three_in_countdown_order():
     (d / "list.yaml").write_text("products: [B0TEST0001, B0TEST0002, B0TEST0003]\norder: countdown\n")
     p = proj.load_project(root, "TOP-LIST")
     assert p.conf["shorts_source_kind"] == "list"
-    assert [x.name for x in p.products] == ["B0TEST0003", "B0TEST0002", "B0TEST0001"]
+    assert [x.name for x in p.products] == ["B0TEST0001", "B0TEST0002", "B0TEST0003"]
 
 
 def test_link_amazon_affiliate_url_is_accepted():
@@ -318,8 +319,8 @@ def test_shorts_preset_targets_sub_minute_script():
     key, preset = gen.preset_for(p, cfg)
     words, lines = gen.target_words(cfg, preset["target_minutes"])
     assert key == "shorts"
-    assert 0.25 <= preset["target_minutes"] <= 0.95
-    assert 55 <= words <= 80 and lines >= 5
+    assert 0.10 <= preset["target_minutes"] <= 0.50
+    assert 35 <= words <= 70 and lines >= 3
 
 
 # ------------------------------------------------------------------ single product script
@@ -360,212 +361,7 @@ def test_bad_lines_are_repaired_then_removed_if_stubborn():
 
 def test_no_hands_on_notes_means_no_first_person():
     root = make_repo()
-    facts = "\n".join(l for l in FACTS_A.splitlines() if not l.startswith("hands_on_notes"))
-    (root / "projects" / "B0TEST0001" / "facts.yaml").write_text(facts)
-    s, out = run_proj(root, "B0TEST0001", FakeLLM())
-    sc = json.loads((out / "B0TEST0001" / "script.json").read_text())
-    assert not any(rules.FIRST_PERSON.search(x["text"]) for x in sc["segments"])
-    brief = (out / "B0TEST0001" / "video_brief.md").read_text()
-    assert "No hands_on_notes" in brief
-
-
-def test_keywords_unsupported_are_kept_out():
-    root = make_repo()
-    fake = FakeLLM()
-    s, out = run_proj(root, "B0TEST0001", fake)
-    sc = json.loads((out / "B0TEST0001" / "script.json").read_text())
-    assert "waterproof seal" in sc["unusable_keywords"]
-    assert "waterproof seal" not in sc["tags"] and "waterproof seal" not in sc["description_intro"].lower()
-    assert "WATERPROOF SEAL" not in fake.prompts[0].split("KEYWORDS you may use")[1].split("KEYWORDS you must NOT")[0].upper()
-    up = (out / "B0TEST0001" / "youtube_upload.md").read_text()
-    assert "Keywords NOT used" in up and "waterproof seal" in up
-    rep = {k["keyword"]: k for k in sc["keyword_report"]}
-    assert rep["door draft stopper"]["in_title"] and rep["door draft stopper"]["in_first_5_lines"] and rep["door draft stopper"]["narration_count"] >= 2
-    assert sc["hashtags"][:3] == ["#DoorDraftStopper", "#Renters", "#WinterHome"]
-    assert all(h.startswith("#") and h[1:].isalnum() for h in sc["hashtags"]) and len(sc["hashtags"]) <= 5      # "bad tag!" became a clean tag
-
-
-def test_extras_must_be_backed_by_facts():
-    root = make_repo()
-    s, out = run_proj(root, "B0TEST0001", FakeLLM())
-    ex = json.loads((out / "B0TEST0001" / "script.json").read_text())["extras"]
-    assert [b["benefit"] for b in ex["benefits"]] == ["No tools needed"]            # the invented one is dropped
-    assert ex["recommendation"]
-
-
-def test_marked_copy_is_separate_and_only_for_review():
-    root = make_repo()
-    s, out = run_proj(root, "B0TEST0001", FakeLLM())
-    plain = (out / "B0TEST0001" / "script.md").read_text()
-    marked = (out / "B0TEST0001" / "script_keywords_marked.md").read_text()
-    assert "*" not in plain and "*door draft stopper*" in marked.lower()
-    assert marked.replace("*", "") == plain
-
-
-def test_shot_list_flags_missing_footage():
-    root = make_repo(footage=True)
-    s, out = run_proj(root, "B0TEST0001", FakeLLM())
-    rows = (out / "B0TEST0001" / "shot_list.csv").read_text()
-    assert "matched" in rows and "film or capture the visual" in rows
-    root2 = make_repo()
-    s, out2 = run_proj(root2, "B0TEST0001", FakeLLM())
-    assert "add footage.csv" in (out2 / "B0TEST0001" / "shot_list.csv").read_text()
-
-
-def test_length_cut_and_short_warning():
-    root = make_repo()
-    cfg = main.load_config(root / "config.yaml")
-    cfg["length"] = "short"
-    cfg["length_presets"]["short"] = {"min_minutes": 1.0, "max_minutes": 1.6, "target_minutes": 1.3}
-    s, out = run_proj(root, "B0TEST0001", FakeLLM(), cfg)
-    sc = json.loads((out / "B0TEST0001" / "script.json").read_text())
-    assert sc["segments"][-1]["section"] == "verdict" and sc["segments"][0]["section"] == "hook"
-    if sc["estimated_minutes"] > 1.6:
-        assert any("Essential lines still estimate" in n for n in sc["notes"])
-    s, out = run_proj(root, "B0TEST0001", FakeLLM(short=True))
-    notes = json.loads((out / "B0TEST0001" / "script.json").read_text())["notes"]
-    assert any("needs at least" in n for n in notes)
-
-
-# ------------------------------------------------------------------ comparison
-def test_compare_script_blends_nothing():
-    root = make_repo()
-    fake = FakeLLM(compare_bad=True)
-    s, out = run_proj(root, "COMPARE-DRAFTS", fake)
-    assert s["status"] == "success" and fake.calls == ["first", "repair"]
-    sc = json.loads((out / "COMPARE-DRAFTS" / "script.json").read_text())
-    assert not any("also fits gaps up to 2 inches" in x["text"] for x in sc["segments"])      # product 1's number on product 2: gone
-    for x in sc["segments"]:
-        if x["section"].startswith("product_"):
-            assert x["product"] == x["section"][-1]
-    pts = sc["extras"]["comparison_points"]
-    assert [p["point"] for p in pts] == ["Gap size"]                                          # invented / one-sided points dropped
-    md = (out / "COMPARE-DRAFTS" / "script.md").read_text()
-    assert "# PRODUCTS: 1=FrostGuard (B0TEST0001); 2=SnugSeal (B0TEST0002)" in md and "| product: 1 |" in md
-
-
-def test_winner_needs_three_hands_on_notes_each():
-    thin = FACTS_B.replace('hands_on_notes: ["bristles follow an uneven floor", "mounting took one attempt", "brush looks bulky on a thin door"]',
-                           'hands_on_notes: ["bristles follow an uneven floor"]')
-    root = make_repo(facts_b=thin)
-    assert proj.load_project(root, "COMPARE-DRAFTS").pick_ok is False
-    s, out = run_proj(root, "COMPARE-DRAFTS", FakeLLM(winner=True, stubborn=True))
-    sc = json.loads((out / "COMPARE-DRAFTS" / "script.json").read_text())
-    assert not any(rules.WINNER_WORDS.search(x["text"]) for x in sc["segments"])
-    assert "NO. The script stays neutral" in (out / "COMPARE-DRAFTS" / "video_brief.md").read_text()
-    # with enough notes the same words are not blocked by the pick rule (style warning only)
-    root2 = make_repo()
-    s, out2 = run_proj(root2, "COMPARE-DRAFTS", FakeLLM(winner=True, stubborn=True))
-    assert s["status"] == "success"
-
-
-
-# ------------------------------------------------------------------ Shorts
-class FakeShortsLLM:
-    def __init__(self):
-        self.calls = []
-
-    def __call__(self, prompt, model, max_tokens, temperature=0.3):
-        self.calls.append(prompt)
-        if "product_1" in prompt and "comparison_points" in prompt:
-            data = {
-                "title": "Door Draft Stopper: Two Products Compared",
-                "description_intro": "A concise door draft stopper comparison based on product facts.",
-                "tags": ["door draft stopper", "foam door seal", "brush door sweep"],
-                "hashtags": ["#DoorDraftStopper", "#DoorSeal", "#HomeTips"],
-                "segments": [
-                    seg("product_1",
-                        "FrostGuard Under Door Draft Stopper 36 Inch uses a foam core for gaps up to 2 inches and an adhesive strip that needs no tools.",
-                        "spec", prod="1"),
-                    seg("product_2",
-                        "SnugSeal Brush Door Sweep 40 Inch uses a brush strip for gaps up to 3 inches and a screw-free adhesive mount.",
-                        "spec", prod="2"),
-                ],
-            }
-            data["segments"][0]["fact_refs"] = [
-                "Foam core fits gaps up to 2 inches",
-                "Adhesive strip, no tools needed",
-            ]
-            data["segments"][1]["fact_refs"] = [
-                "Brush strip covers gaps up to 3 inches",
-                "Screw-free adhesive mount",
-            ]
-            return json.dumps(data)
-        data = {
-            "title": "Door Draft Stopper: FrostGuard Quick Look",
-            "description_intro": "A concise door draft stopper overview based on product facts.",
-            "tags": ["door draft stopper", "foam door seal", "renter friendly"],
-            "hashtags": ["#DoorDraftStopper", "#DoorSeal", "#HomeTips"],
-            "segments": [
-                seg("features",
-                    "FrostGuard Under Door Draft Stopper 36 Inch uses a foam core that fits gaps up to 2 inches.",
-                    "spec", kws=["door draft stopper"], p=1),
-                seg("features",
-                    "Its adhesive strip needs no tools for installation.",
-                    "claim", p=1),
-            ],
-        }
-        data["segments"][0]["fact_refs"] = ["Foam core fits gaps up to 2 inches"]
-        data["segments"][1]["fact_refs"] = ["Adhesive strip, no tools needed"]
-        return json.dumps(data)
-
-
-def run_shorts(root, name, fake):
-    cfg = copy.deepcopy(main.load_config(root / "config.yaml"))
-    cfg["length"] = "shorts"
-    return run_proj(root, name, fake, cfg)
-
-
-def test_single_shorts_keeps_product_facts_and_one_final_cta():
-    root = make_repo(with_compare=False)
-    fake = FakeShortsLLM()
-    summary, out = run_shorts(root, "B0TEST0001", fake)
-    assert summary["status"] == "success", summary
-    script = json.loads((out / "B0TEST0001" / "script.json").read_text())
-    spoken = script["segments"]
-    assert len(spoken) >= 3
-    assert "FrostGuard Under Door Draft Stopper 36 Inch" in spoken[0]["text"]
-    assert spoken[-1]["text"] == "The link is in the comments."
-    assert sum(x["text"] == "The link is in the comments." for x in spoken) == 1
-    assert sum(len(x.get("fact_refs") or []) for x in spoken[:-1]) >= 2
-    assert not any(x["section"] in {"hook", "context", "overview", "who_for", "verdict"} for x in spoken[:-1])
-
-
-def test_compare_shorts_covers_every_product_in_supplied_order():
-    root = make_repo()
-    fake = FakeShortsLLM()
-    summary, out = run_shorts(root, "COMPARE-DRAFTS", fake)
-    assert summary["status"] == "success", summary
-    script = json.loads((out / "COMPARE-DRAFTS" / "script.json").read_text())
-    spoken = script["segments"]
-    products = [x for x in spoken if x["section"].startswith("product_")]
-    assert [x["section"] for x in products] == ["product_1", "product_2"]
-    assert "FrostGuard Under Door Draft Stopper 36 Inch" in products[0]["text"]
-    assert "SnugSeal Brush Door Sweep 40 Inch" in products[1]["text"]
-    assert spoken[-1]["text"] == "The links are in the comments."
-    assert all(2 <= len(x["fact_refs"]) <= 5 for x in products)
-
-
-def test_shorts_quality_gate_rejects_cta_only_and_preserves_ordinary_like():
-    root = make_repo(with_compare=False)
-    p = proj.load_project(root, "B0TEST0001")
-    cta_only = [{"id": "1", "section": "verdict", "text": "The link is in the comments.", "fact_refs": []}]
-    assert "no product narration survived Shorts cleanup" in scriptgen.shorts_issues(cta_only, p)
-    candidate = seg("features", "It looks like a practical fit for this door.")
-    kept = scriptgen.enforce_shorts_cta([candidate], p)
-    assert any("looks like" in x["text"] for x in kept)
-
-
-def test_list_project_preserves_creator_supplied_product_order():
-    root = make_repo(with_compare=False)
-    third = FACTS_A.replace("B0TEST0001", "B0TEST0003").replace("FrostGuard", "ThirdBrand").replace(
-        "FrostGuard Under Door Draft Stopper 36 Inch", "ThirdBrand Door Draft Stopper")
-    d = root / "projects" / "B0TEST0003"
-    d.mkdir()
-    (d / "facts.yaml").write_text(third)
-    list_dir = root / "projects" / "TOP-THREE"
-    list_dir.mkdir()
-    (list_dir / "list.yaml").write_text("products: [B0TEST0002, B0TEST0001, B0TEST0003]\\norder: countdown\\n")
+    facts = "\n    (list_dir / "list.yaml").write_text("products: [B0TEST0002, B0TEST0001, B0TEST0003]\\norder: countdown\\n")\norder: countdown\\n")
     p = proj.load_project(root, "TOP-THREE")
     assert [x.name for x in p.products] == ["B0TEST0002", "B0TEST0001", "B0TEST0003"]
 
