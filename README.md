@@ -16,8 +16,8 @@ The existing long-form `script.md` is never overwritten. Each run gets its own u
 ## YouTube Shorts defaults
 
 - **Frame:** 1080 × 1920 (9:16 vertical).
-- **Target duration:** about 35–55 seconds. This is an editorial target, not a YouTube minimum.
-- **Hard workflow window:** 15–57 seconds. YouTube allows up to 3 minutes, but Shorts over 1 minute with a Content ID claim are blocked, so the initial product-video format stays below 60 seconds.
+- **Target duration:** 20–30 seconds for ranked-list Shorts, including five-product lists. Other Shorts use their own shorter format targets.
+- **Ranked-list hard cap:** 30 seconds. The workflow disables the renderer's automatic subscribe intro and like/share/thanks outro so narration time goes to product features and the single comments CTA.
 - **Captions:** burned into the video plus a timed `.srt` file.
 - **Thumbnail:** generated as a 2160 × 3840 (9:16) PNG. A custom 9:16 Shorts thumbnail can be uploaded in YouTube Studio on a computer when the channel is verified. If your channel is not verified or the option is unavailable, select a frame in the YouTube mobile app.
 - **Title:** generated under 70 characters (YouTube allows up to 100).
@@ -69,7 +69,7 @@ If a project is blocked because its facts are incomplete, fix the source `facts.
 - Product facts come only from the selected project's facts files.
 - Brand claims remain attributed; first-person statements require supplied hands-on notes.
 - No invented prices, ratings, review counts, popularity claims, test results or unsupported product promises.
-- A Top-N Short spotlights three products rather than trying to cram a 6–10 product list into under a minute.
+- Ranked-list Shorts retain every supplied product in its exact order; five-product lists are capped at 30 seconds by compressing each product to one concise, fact-backed sentence.
 - The final MP4 and metadata are generated for human review; this agent does not publish to YouTube automatically.
 
 ## References
