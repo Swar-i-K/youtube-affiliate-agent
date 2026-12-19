@@ -19,6 +19,7 @@ def main() -> None:
     if not video_root.is_dir():
         raise SystemExit("The connected video-agent checkout is missing.")
     sys.path.insert(0, str(video_root))
+    os.chdir(video_root)  # the video agent resolves config.yaml and projects/ from its working directory
 
     from adagent import cli  # imported only after the connected checkout is on sys.path
 
