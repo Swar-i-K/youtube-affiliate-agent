@@ -263,6 +263,16 @@ def evidence_items_for(project, product: str = "all") -> list:
     return [rules.clean_text(str(item)) for key in keys for item in (facts.get(key) or []) if str(item).strip()]
 
 
+def shorts_attributed(text: str, facts: dict) -> bool:
+    if rules.ATTRIBUTION.search(text):
+        return True
+    brand = str(facts.get("brand") or "").strip()
+    patterns = [r"\\b(?:the )?brand\\s+(?:says|states|recommends|describes|claims|reports|offers|warrants|advises)\\b"]
+    if brand:
+        patterns.append(r"\\b" + re.escape(brand) + r"\\s+(?:says|states|recommends|describes|claims|reports|offers|warrants|advises)\\b")
+    return any(re.search(pattern, text, re.I) for pattern in patterns)
+
+
 def shorts_text_supported(text: str, refs: list, facts: dict) -> bool:
     """Check narration against cited facts without counting the product name's own numbers."""
     clean = text
@@ -350,6 +360,7 @@ def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
         if project.kind == "compare" and not project.pick_ok and rules.WINNER_WORDS.search(text):
             fix.append("picks a winner but not every product has 3+ hands_on_notes")
         source = s.get("source") if s.get("source") in SOURCES else "general"
+        facts_for_segment = project.facts if project.kind == "single" else (project.products[int(prod) - 1].facts if prod.isdigit() else {})
         fact_refs = []
         if cfg.get("length") == "shorts":
             raw_refs = s.get("fact_refs") if isinstance(s.get("fact_refs"), list) else []
@@ -365,15 +376,14 @@ def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
                 fix.append("Shorts narration must cite at least one exact product fact in fact_refs")
             elif not shorts_text_supported(text, fact_refs, project.facts if project.kind == "single" else project.products[int(prod) - 1].facts):
                 fix.append("narration is not supported by its cited fact_refs")
-        if source == "claim" and not rules.ATTRIBUTION.search(text):
+        if source == "claim" and not (shorts_attributed(text, facts_for_segment) if cfg.get("length") == "shorts" else rules.ATTRIBUTION.search(text)):
             if cfg.get("length") == "shorts":
                 fix.append("manufacturer claims must be attributed (for example, 'the brand says' or 'the listing states')")
             else:
                 warn.append("brand claim without attribution (the brand says / designed to)")
         if cfg.get("length") == "shorts":
-            facts_for_segment = project.facts if project.kind == "single" else (project.products[int(prod) - 1].facts if prod.isdigit() else {})
             manufacturer_claims = {rules.clean_text(str(x)).casefold() for x in (facts_for_segment.get("manufacturer_claims") or [])}
-            if any(ref.casefold() in manufacturer_claims for ref in fact_refs) and not rules.ATTRIBUTION.search(text):
+            if any(ref.casefold() in manufacturer_claims for ref in fact_refs) and not shorts_attributed(text, facts_for_segment):
                 fix.append("manufacturer_claims fact_refs must be attributed in the spoken line")
             non_name_text = text
             for key in ("product_name", "brand", "short_name"):
