@@ -584,8 +584,10 @@ def make_script(project, cfg: dict, style_text: str) -> dict:
     if est > hi - 0.1:
         segs, cut = fit_length(segs, cfg, lo, hi)
         renumber(segs)
-        notes.append(f"Script was {est:.1f} min; {len(cut)} low-priority line(s) were cut to fit the {hi} minute limit.")
+        notes.append(f"Script was {est:.1f} min; {len(cut)} low-priority line(s) were cut toward the {hi} minute limit.")
         est = estimate_minutes(segs, cfg)
+        if est > hi:
+            notes.append(f"Essential lines still estimate at {est:.1f} min, above the {hi} minute maximum. Add fewer facts to the script or choose a longer preset; essential lines were preserved.")
     if est < lo + 0.1:
         more = int((lo + 0.2 - est) * 60 * cfg["timing"]["wpm"] / 60)
         notes.append(f"Script is about {est:.1f} min and the video agent's '{key}' length needs at least {lo}. Add about {more} words "
