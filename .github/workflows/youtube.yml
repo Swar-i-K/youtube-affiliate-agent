@@ -113,8 +113,8 @@ jobs:
           replacement = (
               '    if key == "shorts" and project.compare and project.compare["kind"] == "list":\n'
               '        count = len(project.compare.get("products", []))\n'
-              '        target = min(2.85, max(0.70, 0.22 + 0.28 * count))\n'
-              '        cfg["length"].update({"min_minutes": 0.05, "max_minutes": 2.95, "target_minutes": target})'
+              '        target = 0.45\n'
+              '        cfg["length"].update({"min_minutes": 0.25, "max_minutes": 0.50, "target_minutes": target})'
           )
           source, count = pattern.subn(replacement, source)
           if count != 1:
@@ -128,6 +128,8 @@ jobs:
               old + '\n'
               '    # Shorts narration already contains the only comments-link CTA.\n'
               '    if __import__("os").environ.get("SHORTS_FORMAT", "").lower() in ("1", "true", "yes"):\n'
+              '        # Disable both automatic subscribe intro and like/share/thanks outro.\\n'
+              '        cta = {**cta, "intro": False, "outro": False}\\n'
               '        segs = [segment for segment in segs if segment.get("section") != "outro"]'
           )
           if source.count(old) != 1:
@@ -138,7 +140,7 @@ jobs:
           if source.count(old_tail) != 1:
               raise SystemExit("Expected one renderer outro assembly point; refusing unsafe patch.")
           scriptgen.write_text(source.replace(old_tail, new_tail), encoding="utf-8")
-          print("Shorts renderer patched: ranked duration scales with product count; all renderer-added outro lines are removed.")
+          print("Shorts renderer patched: automatic subscribe intro and like/share/thanks outro are disabled; five-product list cap is 30 seconds.")
           PY
 
       - name: Validate project and fetch only its LFS media
