@@ -267,9 +267,9 @@ def shorts_attributed(text: str, facts: dict) -> bool:
     if rules.ATTRIBUTION.search(text):
         return True
     brand = str(facts.get("brand") or "").strip()
-    patterns = [r"\\b(?:the )?brand\\s+(?:says|states|recommends|describes|claims|reports|offers|warrants|advises)\\b"]
+    patterns = [r"\b(?:the )?brand\s+(?:says|states|recommends|describes|claims|reports|offers|warrants|advises)\b"]
     if brand:
-        patterns.append(r"\\b" + re.escape(brand) + r"\\s+(?:says|states|recommends|describes|claims|reports|offers|warrants|advises)\\b")
+        patterns.append(r"\b" + re.escape(brand) + r"\s+(?:says|states|recommends|describes|claims|reports|offers|warrants|advises)\b")
     return any(re.search(pattern, text, re.I) for pattern in patterns)
 
 
