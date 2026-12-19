@@ -134,11 +134,11 @@ def build_prompt(project, cfg: dict, ctx: dict, style_text: str, n_words: int, n
                         'Do NOT pick a winner; say which kind of buyer each product suits. Words like better, best, wins, beats are not allowed.')
                      + '\n- "product" is "1", "2" or "3" for a line about ONE product (its own product_N section always uses that number) and "all" otherwise.')
     if cfg.get("length") == "shorts" and project.kind == "single":
-        sections = ("Shorts structure: start immediately with the full product name; no hook, intro, context, recap or sign-off. Give 2–5 concise, useful, fact-backed features, practical benefits or buying reasons in natural spoken sentences; finish with the single required comments CTA. "
+        sections = ("Shorts structure: start immediately with the full product name in the first features line; no hook, intro, context, recap or sign-off. Give 2–5 concise, useful, fact-backed features, practical benefits or buying reasons in natural spoken sentences; finish with the single required comments CTA. "
                     "No greetings, channel promotion, affiliate promotion, Amazon mentions, prices, or unnecessary explanation. "
                     "The final and ONLY spoken CTA must be exactly: 'The link is in the comments.'")
     elif cfg.get("length") == "shorts" and project.kind == "compare":
-        sections = ("Shorts structure: short buyer-problem intro, then introduce each compared product in order with its name and 2-3 concise, distinct, fact-backed pros/features; use natural spoken sentences, not spec dumps; close with the single required comments CTA. "
+        sections = ("Shorts structure: start immediately with the first full product name; no intro, context, transitions, recap or sign-off. Cover every compared product in supplied order, giving each 2–5 concise, distinct, fact-backed features or practical buying reasons; close with the single required comments CTA. "
                     "No greetings, channel promotion, affiliate promotion, Amazon mentions, prices, repeated points or unnecessary explanation. "
                     "The final and ONLY spoken CTA must be exactly: 'The links are in the comments.' Avoid unsupported head-to-head claims.")
     if project.conf.get("shorts_source_kind") == "list":
@@ -502,7 +502,7 @@ def enforce_shorts_cta(segs: list, project) -> list:
     kept = [x for x in segs if not banned.search(x["text"]) and not cta_pattern.search(x["text"])]
     if project.kind == "compare":
         # Shorts contain only product-specific narration; no hook, context, transition or recap.
-        kept = [x for x in kept if re.fullmatch(r"product_\\d+", x["section"])]
+        kept = [x for x in kept if re.fullmatch(r"product_\d+", x["section"])]
     else:
         # Single-product Shorts start with useful product information, not an intro.
         kept = [x for x in kept if x["section"] in {"features", "in_use", "limits"}]
