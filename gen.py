@@ -120,12 +120,13 @@ def build_prompt(project, cfg: dict, ctx: dict, style_text: str, n_words: int, n
         n = len(project.products)
         sections = (f"Section order (use these exact names): hook (2-3 lines: the question a buyer is asking, no greeting), context (what to look for), "
                     f"overview (one line per product: its label and what it is), "
-                    + ", ".join(f"product_{i}" for i in range(1, n + 1)) +
-                    " (each 4-8 lines: key facts, hands-on notes, honest limits, with enthusiasm for what is genuinely good), "
-                    "head_to_head (6-12 lines: same-point comparisons, ONLY where EVERY product has a fact for the point), "
-                    "who_for (which kind of buyer each product suits), verdict (honest, enthusiastic summary following rule 4).")
-        schema_extra = ('"comparison_points": [{"point": "<what is compared>", "facts": {"1": "<copied from product 1 FACTS>", "2": "<...>"}}],')
-        rec_hint = "<2-3 sentences: which kind of buyer each product suits, tied to facts; name a winner only if PICK_ALLOWED is true>"
+                    + ", ".join(f"product_{i}" for i in range(1, n + 1))
+                    + " (one concise spoken line per pick, in the exact supplied order: say the product name, then its 2-3 strongest distinct pros/features, each grounded in that product's FACTS; prioritize practical buyer benefits, not generic adjectives), "
+                    "then verdict (the ONLY spoken close, exactly: 'Check the comments for the links.'). "
+                    "The finished video must stay under 30 seconds INCLUDING pauses, transitions and end card. "
+                    "Keep each product line to roughly 8-11 words; cut filler, repeated wording, setup, explanations and unnecessary context. "
+                    "Do not write mini-reviews, long descriptions, comparisons or a winner. Do not spend narration time merely reading product names. "
+                    "Use the 2-3 most useful fact-backed pros/features for every product, not just visual callouts.")
         prod_rule = ('\n- Every fact belongs to exactly ONE product. Say the product label whenever you state a product-specific detail; never move or blend facts. '
                      'Compare a point only if EVERY product has a fact for it.'
                      f'\n- PICK_ALLOWED is {str(project.pick_ok).lower()}. '
