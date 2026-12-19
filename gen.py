@@ -144,10 +144,10 @@ def build_prompt(project, cfg: dict, ctx: dict, style_text: str, n_words: int, n
         n = len(project.products)
         sections = ("Shorts list structure: hook (one very short buyer-facing line), then "
                     + ", ".join(f"product_{i}" for i in range(1, n + 1))
-                    + " (one concise spoken line per pick, in the exact supplied order: say the product name, then its 2-3 strongest distinct pros/features, each grounded in that product's FACTS; prioritize practical buyer benefits, not generic adjectives), "
+                    + " (one concise spoken line per pick, in the exact supplied order: say the product name, then 2-3 short, distinct, fact-backed pros/features that explain its practical use; match a fast ranked countdown, not a product-name roll call), "
                     "then verdict (the ONLY spoken close, exactly: 'Check the comments for the links.'). "
                     "The finished video must stay under 30 seconds INCLUDING pauses, transitions and end card. "
-                    "Keep each product line to roughly 8-11 words; cut filler, repeated wording, setup, explanations and unnecessary context. "
+                    "Keep each product line to one short sentence, roughly 10-15 words if needed to fit the product name plus 2-3 useful features; cut filler, repetition and unnecessary context. "
                     "Do not write mini-reviews, long descriptions, comparisons or a winner. Do not spend narration time merely reading product names. "
                     "Use the 2-3 most useful fact-backed pros/features for every product, not just visual callouts.")
         prod_rule = ("\\n- This is a creator-supplied Top-N list with " + str(n) + " products. "
@@ -493,9 +493,9 @@ def enforce_shorts_cta(segs: list, project) -> list:
         cta = "Check the comments for the links."
 
     banned = re.compile(
-        r"\bsubscribe\b|\bthank(?:s| you)\b|"
-        r"\bthat(?:'s| is| was) the rundown\b|"
-        r"\bthat's our list\b|\bthat's the list\b",
+        r"\bsubscribe\b|\bshare\b|\blike\b|\bfollow\b|\bthank(?:s| you)\b|"
+        r"\bhit the bell\b|\bturn on notifications\b|"
+        r"\bthat(?:'s| is| was) the rundown\b|\bthat's our list\b|\bthat's the list\b",
         re.I,
     )
     cta_pattern = re.compile(r"\bcheck(?: the)? comments? for(?: the)? links?\b", re.I)
