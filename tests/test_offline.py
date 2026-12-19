@@ -489,11 +489,11 @@ class FakeShortsLLM:
                 "hashtags": ["#DoorDraftStopper", "#DoorSeal", "#HomeTips"],
                 "segments": [
                     seg("product_1",
-                        "FrostGuard Under Door Draft Stopper 36 Inch uses a foam core for gaps up to 2 inches and an adhesive strip that needs no tools.",
-                        "spec", prod="1"),
+                        "FrostGuard Under Door Draft Stopper 36 Inch has a foam core the brand says fits gaps up to 2 inches; the listing says its adhesive strip needs no tools.",
+                        "claim", prod="1"),
                     seg("product_2",
-                        "SnugSeal Brush Door Sweep 40 Inch uses a brush strip for gaps up to 3 inches and a screw-free adhesive mount.",
-                        "spec", prod="2"),
+                        "SnugSeal Brush Door Sweep 40 Inch has a brush strip the brand says covers gaps up to 3 inches; the listing says its mount is screw-free.",
+                        "claim", prod="2"),
                 ],
             }
             data["segments"][0]["fact_refs"] = [
@@ -512,10 +512,10 @@ class FakeShortsLLM:
             "hashtags": ["#DoorDraftStopper", "#DoorSeal", "#HomeTips"],
             "segments": [
                 seg("features",
-                    "FrostGuard Under Door Draft Stopper 36 Inch uses a foam core that fits gaps up to 2 inches.",
-                    "spec", kws=["door draft stopper"], p=1),
+                    "FrostGuard Under Door Draft Stopper 36 Inch has a foam core the brand says fits gaps up to 2 inches.",
+                    "claim", kws=["door draft stopper"], p=1),
                 seg("features",
-                    "Its adhesive strip needs no tools for installation.",
+                    "The listing says its adhesive strip needs no tools for installation.",
                     "claim", p=1),
             ],
         }
@@ -556,6 +556,23 @@ def test_compare_shorts_covers_every_product_in_supplied_order():
     assert "SnugSeal Brush Door Sweep 40 Inch" in products[1]["text"]
     assert spoken[-1]["text"] == "The links are in the comments."
     assert all(2 <= len(x["fact_refs"]) <= 5 for x in products)
+
+
+def test_shorts_rejects_first_person_and_unattributed_claims():
+    root = make_repo(with_compare=False)
+    p = proj.load_project(root, "B0TEST0001")
+    cfg = main.load_config(root / "config.yaml")
+    cfg["length"] = "shorts"
+    ctx = shorts_gen.build_context(p)
+    raw = [
+        seg("features", "I tested this foam core and it fits gaps up to 2 inches.", "handson", p=1),
+        seg("features", "The adhesive strip needs no tools for installation.", "claim", p=1),
+    ]
+    raw[0]["fact_refs"] = ["Foam core fits gaps up to 2 inches"]
+    raw[1]["fact_refs"] = ["Adhesive strip, no tools needed"]
+    cleaned = shorts_gen.validate_segments(raw, p, ctx, cfg)
+    assert any("first-person" in issue for issue in cleaned[0]["fix"])
+    assert any("must be attributed" in issue for issue in cleaned[1]["fix"])
 
 
 def test_shorts_quality_gate_rejects_cta_only_and_preserves_ordinary_like():
