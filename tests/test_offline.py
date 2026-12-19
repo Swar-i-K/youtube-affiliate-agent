@@ -24,7 +24,7 @@ import project as proj  # noqa: E402
 import rules  # noqa: E402
 import scriptgen as shorts_gen  # noqa: E402
 
-VIDEO_AGENT = ROOT.parent / "src" / "amazon-ad-agent"        # your uploaded video agent (for the compatibility test)
+VIDEO_AGENT = ROOT / "src" / "amazon-ad-agent"        # your uploaded video agent (for the compatibility test)
 
 FACTS_A = """asin: B0TEST0001
 product_name: "FrostGuard Under Door Draft Stopper 36 Inch"
