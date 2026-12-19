@@ -50,8 +50,13 @@ jobs:
           assert '["intro"] = False' in configure and '["outro"] = False' in configure
           assert '["mode"] = "description_only"' in configure, "Affiliate disclosure must stay out of the video"
           render = next(step for step in steps if "Render Shorts locally" in step.get("name", ""))
-          assert render.get("env", {}).get("SHORTS_FORMAT") == "false", "SHORTS_FORMAT must not force an in-video disclosure"
-          assert "--width 1080 --height 1920" in render["run"], "Shorts render must be vertical 9:16"
+          assert render.get("env", {}).get("SHORTS_FORMAT") == "true", "Shorts renderer needs its vertical Shorts mode"
+          assert "render_shorts.py" in render["run"], "Workflow must use the isolated Shorts renderer adapter"
+          adapter = open("render_shorts.py", encoding="utf-8").read()
+          assert 'cfg["disclosure"]["mode"] = "description_only"' in adapter, "Affiliate disclosure must stay out of the video"
+          assert 'cta_rows[0]["section"] = "outro"' in adapter, "The required CTA must occupy the renderer's outro slot"
+          assert 'segment.pop("endcard", None)' in adapter, "Renderer must not add a promotional end card"
+          assert "1080, 1920" in adapter, "Shorts render must be vertical 9:16"
           assert "Product links:" in render["run"] and "pinned_comment.txt" in render["run"], "Pinned comment must contain actual product URLs"
           PY
       - name: Compile Python modules
