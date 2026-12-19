@@ -19,7 +19,7 @@ The existing long-form `script.md` is never overwritten. Each run gets its own u
 - **Target duration:** about 35–55 seconds. This is an editorial target, not a YouTube minimum.
 - **Hard workflow window:** 15–57 seconds. YouTube allows up to 3 minutes, but Shorts over 1 minute with a Content ID claim are blocked, so the initial product-video format stays below 60 seconds.
 - **Captions:** burned into the video plus a timed `.srt` file.
-- **Thumbnail:** generated as a 9:16 PNG. A custom 9:16 Shorts thumbnail can be uploaded in YouTube Studio on a computer when the channel is verified. If your channel is not verified or the option is unavailable, select a frame in the YouTube mobile app.
+- **Thumbnail:** generated as a 2160 × 3840 (9:16) PNG. A custom 9:16 Shorts thumbnail can be uploaded in YouTube Studio on a computer when the channel is verified. If your channel is not verified or the option is unavailable, select a frame in the YouTube mobile app.
 - **Title:** generated under 70 characters (YouTube allows up to 100).
 - **Description:** first lines explain the video; affiliate disclosure and product links are supplied by the video agent.
 - **Tags:** a concise relevant set. YouTube says tags play a minimal discovery role except for common misspellings, so title and description take priority.
