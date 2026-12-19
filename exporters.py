@@ -3,7 +3,7 @@ exporters.py
 ------------
 Per project, under output/<NAME>/:
 
-  script.md                  Shorts narration in the video agent's script format; workflow hands it over as shorts_script.md
+  script.md                  Shorts narration in the video agent's script format; workflow commits it under shorts_scripts/<run-id>.md
   script_keywords_marked.md  the same script with *keywords* marked, for YOUR review only (never give this one to the video agent)
   youtube_upload.md          title, description intro, tags, hashtags
   shot_list.csv / .md        what viewers should see on every line, and which footage covers it
