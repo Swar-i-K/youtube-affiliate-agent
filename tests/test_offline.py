@@ -579,13 +579,13 @@ class FakeListShortsLLM:
                 },
                 {
                     **seg("product_2",
-                          "FrostGuard Under Door Draft Stopper 36 Inch: brand says foam fits 2-inch gaps; listing says no-tools adhesive.",
+                          "FrostGuard Under Door Draft Stopper 36 Inch: FrostGuard claims foam fits 2-inch gaps; listing says no-tools adhesive.",
                           "claim", prod="2"),
                     "fact_refs": ["Foam core fits gaps up to 2 inches", "Adhesive strip, no tools needed"],
                 },
                 {
                     **seg("product_3",
-                          "ThirdBrand Under Door Draft Stopper 36 Inch: brand says foam fits 2-inch gaps; listing says no-tools adhesive.",
+                          "ThirdBrand Under Door Draft Stopper 36 Inch: ThirdBrand claims foam fits 2-inch gaps; listing says no-tools adhesive.",
                           "claim", prod="3"),
                     "fact_refs": ["Foam core fits gaps up to 2 inches", "Adhesive strip, no tools needed"],
                 },
