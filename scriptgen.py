@@ -380,7 +380,7 @@ def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
                 name = str(facts_for_segment.get(key) or "").strip()
                 if name:
                     non_name_text = re.sub(re.escape(name), " ", non_name_text, flags=re.I)
-            if re.search(r"\\bamazon\\b|\\baffiliate\\b|\\bcommission\\b|qualifying purchases|https?://|www\\.", non_name_text, re.I):
+            if re.search(r"\bamazon\b|\baffiliate\b|\bcommission\b|qualifying purchases|https?://|www\.", non_name_text, re.I):
                 fix.append("spoken Shorts narration must not contain Amazon mentions, affiliate disclosures or URLs")
         low = text.lower()
         for a in rules.ABSOLUTES:
