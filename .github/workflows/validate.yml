@@ -58,6 +58,7 @@ jobs:
           assert 'cfg["disclosure"]["mode"] = "description_only"' in adapter, "Affiliate disclosure must stay out of the video"
           assert 'cta_rows[0]["section"] = "outro"' in adapter, "The required CTA must occupy the renderer's outro slot"
           assert 'segment.pop("endcard", None)' in adapter, "Renderer must not add a promotional end card"
+          assert 'self.recap_start = float("inf")' in adapter, "List Shorts must not show the product-links recap card"
           assert "1080, 1920" in adapter, "Shorts render must be vertical 9:16"
           assert "Product links:" in render["run"] and "pinned_comment.txt" in render["run"], "Pinned comment must contain actual product URLs"
           PY
