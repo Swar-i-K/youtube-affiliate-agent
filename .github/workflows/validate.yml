@@ -32,7 +32,9 @@ jobs:
           cache: pip
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: |
+          pip install -r requirements.txt
+          pip install -r src/amazon-ad-agent/requirements.txt
 
       - name: Validate GitHub Actions workflow YAML
         run: |
