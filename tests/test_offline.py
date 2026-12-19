@@ -721,7 +721,7 @@ def test_script_md_is_read_by_the_real_video_agent():
     assert r["bad"] == [] and r["n"] >= 12
     assert abs(r["est"] - json.loads((out / "B0TEST0001" / "script.json").read_text())["estimated_minutes"]) < 0.25
     assert r["lo"] <= r["est"] <= r["hi"]
-    assert r["sections"][0] == "hook" and r["sections"][-1] == "verdict"
+    assert r["sections"][0] == "hook" and "verdict" in r["sections"] and r["sections"][-1] == "outro"
     assert not [e for e in r["errors"] if "required" in e or "asin" in e]
 
 
