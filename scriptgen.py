@@ -565,19 +565,19 @@ def enforce_shorts_cta(segs: list, project) -> list:
     """Keep product narration, remove prohibited sign-offs, and append one deterministic CTA."""
     cta = "The link is in the comments." if project.kind == "single" else "The links are in the comments."
     banned = re.compile(
-        r"\\bsubscribe\\b|\\bfollow\\b|"
-        r"\\b(?:please\\s+)?(?:like|share)\\s+(?:the\\s+)?(?:video|channel|short)\\b|"
-        r"\\bgive\\s+(?:the\\s+)?(?:video|short)\\s+a\\s+like\\b|"
-        r"\\bthanks?\\s+for\\s+watching\\b|\\bthank\\s+you(?:\\s+for\\s+watching)?\\b|"
-        r"\\bthat(?:'s| is| was) the rundown\\b|"
-        r"\\bthat(?:'s| is| was) (?:our )?list\\b|"
-        r"\\bthat(?:'s| is| was) the roundup\\b",
+        r"\bsubscribe\b|\bfollow\b|"
+        r"\b(?:please\s+)?(?:like|share)\s+(?:the\s+)?(?:video|channel|short)\b|"
+        r"\bgive\s+(?:the\s+)?(?:video|short)\s+a\s+like\b|"
+        r"\bthanks?\s+for\s+watching\b|\bthank\s+you(?:\s+for\s+watching)?\b|"
+        r"\bthat(?:'s| is| was) the rundown\b|"
+        r"\bthat(?:'s| is| was) (?:our )?list\b|"
+        r"\bthat(?:'s| is| was) the roundup\b",
         re.I,
     )
-    cta_pattern = re.compile(r"\\b(?:the )?links? (?:are|is) in the comments\\b|\\bcheck(?: the)? comments? for(?: the)? links?\\b", re.I)
+    cta_pattern = re.compile(r"\b(?:the )?links? (?:are|is) in the comments\b|\bcheck(?: the)? comments? for(?: the)? links?\b", re.I)
     kept = [x for x in segs if not banned.search(x["text"]) and not cta_pattern.search(x["text"])]
     if project.kind == "compare":
-        kept = [x for x in kept if re.fullmatch(r"product_\\d+", x["section"])]
+        kept = [x for x in kept if re.fullmatch(r"product_\d+", x["section"])]
     else:
         kept = [x for x in kept if x["section"] in {"features", "in_use", "limits"}]
     kept.append({
