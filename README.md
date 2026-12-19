@@ -1,23 +1,24 @@
 # YouTube Shorts Agent
 
-Turns one existing project in `Swar-i-K/amazon-video-agent` into a ready-to-review vertical YouTube Short. It generates a short, fact-checked narration and upload package, hands the script to the video agent, and starts its render workflow.
+Reads product facts from `Swar-i-K/amazon-video-agent` and generates the Shorts narration and upload package inside this repository. The Video Agent is the facts source; this repository owns Shorts script generation.
 
 ## What it does
 
 1. You enter one project folder name from `amazon-video-agent/projects/` in the workflow.
 2. The agent fetches that project's facts and only its required LFS media.
-3. It generates a Shorts script using the project's existing facts, keywords and footage descriptions. It does not invent product features, specs, personal testing or rankings.
+3. `scriptgen.py` generates the Shorts narration from the supplied `facts.yaml` files. It preserves the supplied product order and uses only supported product facts.
 4. It creates a title, description intro, a small set of tags, relevant hashtags, a shot list and a review brief.
-5. It commits the script to a unique `shorts_scripts/<run-id>.md` path in the video-agent repository, then dispatches the video agent to render that exact file in vertical 9:16 format.
+5. It writes the generated script and upload package to this repository's output/artifact workspace. It does not write scripts or code into the Video Agent repository.
 6. The video agent produces the MP4, a portrait thumbnail PNG, burned-in captions, an SRT caption file, description text and a review checklist.
 
-The existing long-form `script.md` is never overwritten. Each run gets its own uniquely named Shorts script file, so concurrent or repeated renders cannot pick up another run’s script.
+The Video Agent's project files remain read-only inputs. Shorts script generation is owned by `scriptgen.py` in this repository.
 
 ## YouTube Shorts defaults
 
 - **Frame:** 1080 × 1920 (9:16 vertical).
 - **Target duration:** 20–30 seconds for ranked-list Shorts, including five-product lists. Other Shorts use their own shorter format targets.
-- **Ranked-list hard cap:** 30 seconds. The workflow disables the renderer's automatic subscribe intro and like/share/thanks outro so narration time goes to product features and the single comments CTA.
+- **Narration:** product names stay in the supplied order; each product gets 2–5 useful fact-backed features or buying reasons. No subscribe/like/share/follow, thanks, sign-off, recap, filler, affiliate disclosure or Amazon mention. The only final CTA is “The links are in the comments.” (single product: “The link is in the comments.”)
+- **Ranked-list target:** concise enough for 30 seconds. Every supplied product is retained; the generator fails rather than silently dropping a product if the script runs long.
 - **Captions:** burned into the video plus a timed `.srt` file.
 - **Thumbnail:** generated as a 2160 × 3840 (9:16) PNG. A custom 9:16 Shorts thumbnail can be uploaded in YouTube Studio on a computer when the channel is verified. If your channel is not verified or the option is unavailable, select a frame in the YouTube mobile app.
 - **Title:** generated under 70 characters (YouTube allows up to 100).
@@ -60,7 +61,7 @@ The workflow's artifact contains the script, title/description/tags/hashtags, sh
 
 - Single-product folders are supported.
 - Comparison folders are supported.
-- Top-N list folders are supported by selecting the three highest-ranked entries for a short cut. The long-form list remains unchanged; the Shorts brief identifies the selected picks.
+- Top-N list folders retain every supplied product in the source presentation order. The long-form list remains unchanged.
 
 If a project is blocked because its facts are incomplete, fix the source `facts.yaml` / `compare.yaml` / `list.yaml` in the video-agent repository and rerun.
 
@@ -69,7 +70,7 @@ If a project is blocked because its facts are incomplete, fix the source `facts.
 - Product facts come only from the selected project's facts files.
 - Brand claims remain attributed; first-person statements require supplied hands-on notes.
 - No invented prices, ratings, review counts, popularity claims, test results or unsupported product promises.
-- Ranked-list Shorts retain every supplied product in its exact order; five-product lists are capped at 30 seconds by compressing each product to one concise, fact-backed sentence.
+- Ranked-list Shorts retain every supplied product in its exact order, with at least two useful fact-backed features per product. The generator never truncates the list to meet the runtime.
 - The final MP4 and metadata are generated for human review; this agent does not publish to YouTube automatically.
 
 ## References
