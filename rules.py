@@ -14,13 +14,17 @@ import re
 from project import PLACEHOLDER_RE  # noqa: F401  (re-exported for callers)
 
 POLICY_RULES = [
-    (r"\$\s?\d|\b\d[\d,.]*\s?(usd|dollars?|bucks|euros?|pounds?)\b", "mentions a price"),
+    (r"\b(ships? (from|in|within)|delivery (in|within)|\d+\s?(days?|weeks?) (delivery|shipping)|shipping (time|speed)|free shipping|"
+     r"\d[\d,.]*\+?\s+(orders|sold)|orders? (sold|placed)|(store|seller) rating|top[- ]rated seller|(choice|best[- ]?seller) (badge|label))\b",
+     "shipping, seller or order-count claim (changes constantly)"),
+    (r"\bhands[- ]on notes?\b|\bthe notes (say|mention|state)\b|\baccording to (my|the) (notes|facts)\b", "refers to your notes/facts out loud (speak in the first person or say 'the brand says')"),
+    (r"\$\s?\d|\b\d[\d,.]*\s?(usd|dollars?|bucks|euros?)\b", "mentions a price"),
     (r"\b\d(\.\d)?\s*(out of 5|/5|stars?)\b|\bfive[- ]star\b|\bstar rating", "mentions a star rating"),
     (r"\b\d[\d,]*\s+(customer\s+)?(reviews|ratings)\b", "mentions a review/rating count"),
     (r"\b(customers?|reviewers?|buyers?|shoppers?)\s+(say|said|love|loved|report|reported|complain|praise|rave)", "paraphrases customer reviews"),
     (r"\bamazon'?s\s+choice\b|\bbest[- ]?sell(er|ing)\b|\b#\s?1\b", "uses an Amazon badge/ranking"),
     (r"\b(on sale|discounts?|coupons?|limited[- ]time|\d+\s?% off|percent off|price drop|lowest price|cheapest|free shipping|prime day|black friday|cyber monday)\b|\b(great|good|best|amazing|hot)\s+deals?\b", "uses price/promotion language"),
-    (r"\b(walmart|target|best buy|ebay|aliexpress|temu|etsy)\b", "names another retailer"),
+    (r"\b(walmart|target|best buy|ebay|temu|etsy)\b", "names another retailer"),
     (r"\b(cures?|heals?|clinically proven|medically proven|fda[- ]approved)\b", "makes a health claim"),
 ]
 STYLE_RULES = [
