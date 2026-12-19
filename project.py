@@ -8,7 +8,7 @@ Reads the SAME input files your video agent reads, so you copy them across uncha
   projects/<ASIN>/footage.csv       OPTIONAL: file,description  (what your footage shows, so lines can be matched to it)
 
 Naming, labels and the "may I pick a winner" rule mirror the video agent (adagent/project.py).
-Top-N list projects are supported for Shorts by spotlighting the three highest-ranked products.
+Top-N list projects retain every product in the creator-supplied order; list Shorts must fit all products into the 30-second cap.
 """
 from __future__ import annotations
 
@@ -155,9 +155,6 @@ def load_project(root: Path, name: str) -> Project:
         if not 3 <= len(ids) <= 10:
             raise ProjectError(f"projects/{name}/list.yaml must list 3 to 10 product folders (found {len(ids)}).")
         order = str(conf.get("order", "countdown")).strip().lower()
-        ids = ids[:3]
-        if order == "countdown":
-            ids = list(reversed(ids))
         conf["shorts_source_kind"] = "list"
     elif not 2 <= len(ids) <= 3:
         raise ProjectError(f"projects/{name}/compare.yaml must list 2 to 3 product folders (found {len(ids)}).")
@@ -170,7 +167,7 @@ def load_project(root: Path, name: str) -> Project:
     kw = keywords_of(conf.get("keywords")) or keywords_of([k for s in subs for k in s.facts["keywords"]])[:12]
     facts = {
         "asin": name,
-        "product_name": ("Top 3 " + str(subs[0].facts.get("category", "")) + " picks").strip() if list_mode else (conf.get("title") or " vs ".join(labels)),
+        "product_name": (f"Top {len(subs)} " + str(subs[0].facts.get("category", "")) + " picks").strip() if list_mode else (conf.get("title") or " vs ".join(labels)),
         "category": conf.get("category") or subs[0].facts.get("category", ""),
         "audience": conf.get("audience") or subs[0].facts.get("audience", ""),
         "compare_points": as_list(conf.get("compare_points")),
