@@ -80,6 +80,21 @@ def main() -> None:
 
     # In-memory adapter only. No source file in amazon-video-agent is edited.
     cli.S.assemble = assemble_without_endcard
+
+    # The video agent's ranked-list showcase has a final recap card that says
+    # "PRODUCT LINKS IN THE DESCRIPTION". Keep its brief per-product callout
+    # panels, but suppress that promotional recap for Shorts.
+    for class_name in ("ListShowcase", "BroadcastHUD"):
+        original_class = getattr(cli, class_name)
+
+        class ShortsCalloutOnly(original_class):
+            def __init__(self, *callout_args, **callout_kwargs):
+                super().__init__(*callout_args, **callout_kwargs)
+                self.recap_start = float("inf")
+
+        ShortsCalloutOnly.__name__ = class_name
+        setattr(cli, class_name, ShortsCalloutOnly)
+
     cli.run_render(args, cfg, project, entries, warnings, script)
 
 
