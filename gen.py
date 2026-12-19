@@ -140,12 +140,17 @@ def build_prompt(project, cfg: dict, ctx: dict, style_text: str, n_words: int, n
         sections = ("Shorts structure: hook (one buyer question), then product_1, product_2 and product_3 (one short, distinct fact-backed line for each product), "
                     "then verdict (one concise buyer-fit summary). Skip long context and head-to-head claims unless the same fact exists for every product.")
     if project.conf.get("shorts_source_kind") == "list":
-        sections = ("Shorts list structure: hook (one sharp buyer question), then product_1, product_2 and product_3 "
-                    "(one concise line per pick, in the supplied presentation order), then verdict (one line tying the three picks to different buyer needs). "
-                    "Do NOT invent ranks, rank labels, criteria or a winner. Do not compare products on specs unless both products have facts.")
-        prod_rule = ("\\n- These are the three featured entries selected from the creator's existing Top-N project. "
-                     "Treat them as three distinct picks, not a head-to-head test. Use only each product's own facts. "
-                     "Do not claim testing or ranking evidence beyond the supplied facts and list order.")
+        n = len(project.products)
+        sections = ("Shorts list structure: hook (one very short buyer-facing line), then "
+                    + ", ".join(f"product_{i}" for i in range(1, n + 1))
+                    + " (one ultra-concise spoken product name or identifier per pick, in the exact supplied order), "
+                    "then a very short close. The finished video must stay under 30 seconds INCLUDING pauses, transitions and end card. "
+                    "Do not write mini-reviews, product descriptions, comparisons or a winner. The visual renderer supplies feature callouts "
+                    "from each product's own pros/specs; keep narration minimal so every product gets screen time.")
+        prod_rule = ("\\n- This is a creator-supplied Top-N list with " + str(n) + " products. "
+                     "Include EVERY product exactly once and in the exact supplied order. Never truncate to three. "
+                     "Treat them as list entries, not a head-to-head test. Use only each product's own facts. "
+                     "Do not invent ranks, rank labels, criteria or a winner.")
     seg_product = '"product": "1|2|3|all", ' if project.kind == "compare" else ""
     return f"""You write the narration for an enthusiastic, natural YouTube product video: {project.facts.get('product_name')}.
 A human creator reviews every script, an AI voice reads it, and the creator posts it.
@@ -255,7 +260,7 @@ def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
             continue
         prod = "all"
         if project.kind == "compare":
-            m = re.fullmatch(r"product_(\d)", section)
+            m = re.fullmatch(r"product_(\d+)", section)
             prod = m.group(1) if m else str(s.get("product", "all")).strip().lower()
             if prod not in ["all"] + [str(i) for i in range(1, len(project.products) + 1)]:
                 prod = "all"
