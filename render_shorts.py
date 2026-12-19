@@ -56,6 +56,7 @@ def main() -> None:
     cfg["cta"]["outro"] = False
     cfg["disclosure"]["mode"] = "description_only"
     cfg["length"].update({"min_minutes": 0.10, "max_minutes": 0.50, "target_minutes": 0.42})
+    cfg["timing"].update({"lead_in": 0.20, "tail": 2.00, "pause_sentence": 0.12, "pause_section": 0.04})
 
     script = cli.S.md_to_script(script_path.read_text(encoding="utf-8"))
     cta = "The link is in the comments." if project.compare is None else "The links are in the comments."
