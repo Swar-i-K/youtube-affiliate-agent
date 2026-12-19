@@ -1,83 +1,81 @@
 # YouTube Shorts Agent
 
-Reads product facts from `Swar-i-K/amazon-video-agent` and generates the Shorts narration and upload package inside this repository. The Video Agent is the facts source; this repository owns Shorts script generation.
+This repository owns Shorts script generation and orchestration. Product research and product facts remain in `Swar-i-K/amazon-video-agent`; this agent reads those files as inputs and does not commit changes to that repository.
 
 ## What it does
 
-1. You enter one project folder name from `amazon-video-agent/projects/` in the workflow.
-2. The agent fetches that project's facts and only its required LFS media.
-3. `scriptgen.py` generates the Shorts narration from the supplied `facts.yaml` files. It preserves the supplied product order and uses only supported product facts.
-4. It creates a title, description intro, a small set of tags, relevant hashtags, a shot list and a review brief.
-5. It writes the generated script and upload package to this repository's output/artifact workspace. It does not write scripts or code into the Video Agent repository.
-6. The video agent produces the MP4, a portrait thumbnail PNG, burned-in captions, an SRT caption file, description text and a review checklist.
+1. You select a project folder from `amazon-video-agent/projects/`.
+2. The workflow checks out the source project and fetches only its required Git LFS media.
+3. It copies the selected `facts.yaml` files and project configuration into this workspace.
+4. `scriptgen.py` creates the Shorts narration using only the supplied product facts.
+5. Deterministic checks validate product names, exact fact references, product coverage, product order, the single final CTA, and the 30-second maximum.
+6. `render_shorts.py` hands the approved script to the connected video-agent renderer through its Python package. The adapter uses an in-memory configuration and suppresses the renderer's stock outro and end card. It does not edit or push files to `amazon-video-agent`.
+7. The workflow uploads the script, vertical MP4, thumbnail, captions, description, and a pinned comment containing the actual product URLs.
 
-The Video Agent's project files remain read-only inputs. Shorts script generation is owned by `scriptgen.py` in this repository.
+## Shorts script rules
 
-## YouTube Shorts defaults
+- **Format:** 1080 × 1920 vertical (9:16).
+- **Maximum duration:** 30 seconds for single-product, comparison, and ranked-list Shorts.
+- **Single product:** 2–5 distinct, useful, fact-backed product points; exact full product name in the first spoken line.
+- **Comparison/list:** every product appears exactly once, in the supplied order, with its exact full product name and 2–5 distinct fact-backed points.
+- **Evidence:** each narration segment cites exact fact items from that product's `facts.yaml`. Unsupported lines, missing product coverage, and missing facts cause the script to fail rather than export an incomplete Short.
+- **CTA:** exactly one final spoken CTA: “The link is in the comments.” for one product; “The links are in the comments.” for multiple products.
+- No subscribe/like/share/follow requests, thank-you messages, generic intros, recaps, filler, spoken affiliate disclosures, Amazon mentions, or extra spoken outro.
+- No affiliate disclosure, URL, Amazon Associates callout, or promotional end card inside the video. Captions remain burned in.
+- Affiliate disclosure and actual product URLs are included in the description and pinned comment.
 
-- **Frame:** 1080 × 1920 (9:16 vertical).
-- **Target duration:** 20–30 seconds for ranked-list Shorts, including five-product lists. Other Shorts use their own shorter format targets.
-- **Narration:** product names stay in the supplied order; each product gets 2–5 useful fact-backed features or buying reasons. No subscribe/like/share/follow, thanks, sign-off, recap, filler, affiliate disclosure or Amazon mention. The only final CTA is “The links are in the comments.” (single product: “The link is in the comments.”)
-- **Ranked-list target:** concise enough for 30 seconds. Every supplied product is retained; the generator fails rather than silently dropping a product if the script runs long.
-- **Captions:** burned into the video plus a timed `.srt` file.
-- **Thumbnail:** generated as a 2160 × 3840 (9:16) PNG. A custom 9:16 Shorts thumbnail can be uploaded in YouTube Studio on a computer when the channel is verified. If your channel is not verified or the option is unavailable, select a frame in the YouTube mobile app.
-- **Title:** generated under 70 characters (YouTube allows up to 100).
-- **Description:** maximum 5,000 characters; first lines explain the video, with the affiliate disclosure and product links supplied by the video agent.
-- **Tags:** a concise relevant set. YouTube says tags play a minimal discovery role except for common misspellings, so title and description take priority.
-- **Hashtags:** normally 3–5 relevant hashtags, not a large block.
+If all products and their minimum fact coverage cannot fit within 30 seconds, the generator stops with an error. It does not silently remove products or cut their features.
 
-## Affiliate-link limitation
+## Product facts
 
-YouTube does **not** make URLs in Shorts descriptions or Shorts comments clickable. The description still contains the affiliate links and disclosure for transparency, but the spoken/on-screen CTA directs viewers to the channel profile link. Add your affiliate landing page or product-links page to the channel profile. You can also attach a related public or unlisted long-form video to a Short where YouTube Studio offers that option.
+The source of truth is the selected product's `facts.yaml` in `amazon-video-agent`. The Shorts agent uses:
 
-Do not tell viewers that a URL in the Shorts description or comments is clickable.
+- Product name, brand and category.
+- Manufacturer claims and verified specifications.
+- Supplied hands-on notes, pros, cons and not-for details.
+- Optional use cases.
+
+Brand claims remain attributed. Numbers must be present in the relevant product's facts. The generator must not invent firsthand testing, performance results, compatibility, prices, ratings, review counts, or product benefits.
+
+For comparisons and lists, each product's narration can use only that product's own facts. The source list order is preserved exactly.
 
 ## One-time setup
 
-### Required secrets in this repository
+Add these secrets to **youtube-affiliate-agent → Settings → Secrets and variables → Actions**:
 
-In `youtube-affiliate-agent` → Settings → Secrets and variables → Actions, add:
+- `GROQ_API_KEY` for script generation.
+- The voice-provider key you actually use: `INWORLD_API_KEY`, `ELEVENLABS_API_KEY`, `OPENAI_API_KEY`, or `OPENROUTER_API_KEY`.
 
-- `GROQ_API_KEY`: the key used by this agent to write the script.
-- `VIDEO_AGENT_TOKEN`: a GitHub fine-grained personal access token that can access **only** `Swar-i-K/amazon-video-agent`, with:
-  - Contents: Read and write
-  - Actions: Read and write
+The workflow uses the selected voice provider. Edge voices do not require a provider API key. Usage-billed voice options remain subject to the workflow's per-run approval inputs and the video-agent config safeguards.
 
-The token is needed because this workflow commits `shorts_script.md` to the video-agent repository and dispatches its render workflow. Do not put the token in a YAML file or commit it.
-
-The voice/render API keys remain in the **amazon-video-agent** repository secrets; this workflow does not copy or expose them.
+**No `VIDEO_AGENT_TOKEN` is required.** The workflow checks out the public video-agent source read-only and renders in its own temporary workspace. It does not dispatch another workflow or push generated scripts into the source repository.
 
 ## Run it
 
 1. Open the **Actions** tab in `youtube-affiliate-agent`.
 2. Select **YouTube Shorts Agent** → **Run workflow**.
-3. Enter the exact project folder name from `amazon-video-agent/projects/` (for example an ASIN or a comparison/list folder).
+3. Enter the exact project folder name from `amazon-video-agent/projects/` (an ASIN or comparison/list folder).
 4. Choose the visual template and voice.
-5. Run the workflow.
+5. Approve usage-billed voice options only if you intend to use them.
+6. Run the workflow and download the `shorts-package` artifact.
 
-The workflow's artifact contains the script, title/description/tags/hashtags, shot list and checks. The workflow summary links to the separate video-agent render run; download the finished MP4 and supporting files from that run's artifact.
+The artifact contains the generated script and metadata plus the rendered MP4, thumbnail, captions, description, pinned comment, and review files when rendering succeeds. A script-generation or render failure is reported in the workflow summary; a successful GitHub commit alone is not treated as proof of a working video.
 
-### Project types
+## YouTube link behavior
 
-- Single-product folders are supported.
-- Comparison folders are supported.
-- Top-N list folders retain every supplied product in the source presentation order. The long-form list remains unchanged.
+YouTube may not make URLs in Shorts descriptions or comments clickable. The pinned comment includes the actual product URLs for viewers who can copy them. If you need a reliably clickable destination, add your product-links page to the channel profile and consider directing viewers there instead.
 
-If a project is blocked because its facts are incomplete, fix the source `facts.yaml` / `compare.yaml` / `list.yaml` in the video-agent repository and rerun.
+## Repository boundaries
 
-## Quality and safety rules
-
-- Product facts come only from the selected project's facts files.
-- Brand claims remain attributed; first-person statements require supplied hands-on notes.
-- No invented prices, ratings, review counts, popularity claims, test results or unsupported product promises.
-- Ranked-list Shorts retain every supplied product in its exact order, with at least two useful fact-backed features per product. The generator never truncates the list to meet the runtime.
-- The final MP4 and metadata are generated for human review; this agent does not publish to YouTube automatically.
+- `youtube-affiliate-agent` owns Shorts prompts, script generation, validation, workflow orchestration, and the renderer adapter.
+- `amazon-video-agent` remains the product-facts source and rendering library.
+- The workflow checks out `amazon-video-agent` read-only, copies only the selected project and its required product folders, and never commits changes to it.
+- The existing long-form `script.md` files remain untouched. Shorts are rendered from the YouTube agent's generated script in a temporary workspace.
 
 ## References
 
 - YouTube Shorts duration and aspect ratio: https://support.google.com/youtube/answer/15424877
 - Upload Shorts: https://support.google.com/youtube/answer/12779649
-- Shorts thumbnail options: https://support.google.com/youtube/answer/72431
 - Captions and subtitles: https://support.google.com/youtube/answer/2734796
 - Hashtags: https://support.google.com/youtube/answer/6390658
 - Video tags: https://support.google.com/youtube/answer/146402
