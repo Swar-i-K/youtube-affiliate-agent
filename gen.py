@@ -483,6 +483,41 @@ def validate_extras(raw: dict, project, ctx: dict) -> dict:
     return out
 
 
+
+def enforce_shorts_cta(segs: list, project) -> list:
+    """Make the Shorts outro deterministic and remove subscribe/recap sign-offs."""
+    if project.kind == "single":
+        cta = "Check the comments for the link."
+    else:
+        cta = "Check the comments for the links."
+
+    banned = re.compile(
+        r"\\bsubscribe\\b|\\bthat(?:'s| is| was) the rundown\\b|"
+        r"\\bthat was the rundown\\b|\\bthanks for watching\\b|"
+        r"\\bthat's our list\\b|\\bthat's the list\\b",
+        re.I,
+    )
+    cta_pattern = re.compile(r"\\bcheck the comments for the links?\\b", re.I)
+    kept = [x for x in segs if not banned.search(x["text"]) and not cta_pattern.search(x["text"])]
+    kept.append({
+        "id": "",
+        "section": "verdict",
+        "product": "all",
+        "text": cta,
+        "onscreen": "",
+        "asset_ids": [],
+        "source": "general",
+        "priority": 1,
+        "visual": "End card with a prompt to check the comments.",
+        "keywords": [],
+        "fix": [],
+        "warn": [],
+    })
+    kept.sort(key=lambda x: section_list(project).index(x["section"]))
+    renumber(kept)
+    return kept
+
+
 def make_script(project, cfg: dict, style_text: str) -> dict:
     ctx = build_context(project)
     key, preset = preset_for(project, cfg)
@@ -526,6 +561,8 @@ def make_script(project, cfg: dict, style_text: str) -> dict:
     if dropped:
         notes.append(f"{len(dropped)} line(s) still broke a hard rule after the repair round and were removed: "
                      + "; ".join(f"'{d['text'][:50]}...' ({', '.join(d['why'])})" for d in dropped))
+    if cfg.get("length") == "shorts":
+        segs = enforce_shorts_cta(segs, project)
     if not segs:
         raise RuntimeError("no usable lines were left after the checks")
     renumber(segs)
