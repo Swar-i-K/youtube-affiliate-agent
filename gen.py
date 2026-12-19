@@ -490,7 +490,8 @@ def enforce_shorts_cta(segs: list, project) -> list:
         r"\bsubscribe\b|\bshare\b|\blike\b|\bfollow\b|"
         r"\bthank(?:s| you)\b|\bthanks for watching\b|"
         r"\bthat(?:'s| is| was) the rundown\b|"
-        r"\bthat's our list\b|\bthat's the list\b",
+        r"\bthat(?:'s| is| was) (?:our )?list\b|"
+        r"\bthat(?:'s| is| was) the roundup\b",
         re.I,
     )
     cta_pattern = re.compile(r"\bcheck(?: the)? comments? for(?: the)? links?\b", re.I)
