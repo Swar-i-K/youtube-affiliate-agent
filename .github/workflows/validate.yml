@@ -13,6 +13,18 @@ jobs:
       - name: Checkout Shorts agent
         uses: actions/checkout@v4
 
+      - name: Checkout connected video-agent parser for compatibility tests
+        uses: actions/checkout@v4
+        with:
+          repository: Swar-i-K/amazon-video-agent
+          ref: main
+          path: src/amazon-ad-agent
+          sparse-checkout: |
+            adagent
+            config.yaml
+          sparse-checkout-cone-mode: true
+          lfs: false
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
