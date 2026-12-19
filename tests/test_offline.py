@@ -361,7 +361,25 @@ def test_bad_lines_are_repaired_then_removed_if_stubborn():
 
 def test_no_hands_on_notes_means_no_first_person():
     root = make_repo()
-    facts = "\n    (list_dir / "list.yaml").write_text("products: [B0TEST0002, B0TEST0001, B0TEST0003]\\norder: countdown\\n")\norder: countdown\\n")
+    facts = "\n".join(l for l in FACTS_A.splitlines() if not l.startswith("hands_on_notes"))
+    (root / "projects" / "B0TEST0001" / "facts.yaml").write_text(facts)
+    s, out = run_proj(root, "B0TEST0001", FakeLLM())
+    sc = json.loads((out / "B0TEST0001" / "script.json").read_text())
+    assert not any(rules.FIRST_PERSON.search(x["text"]) for x in sc["segments"])
+    brief = (out / "B0TEST0001" / "video_brief.md").read_text()
+    assert "No hands_on_notes" in brief
+
+
+def test_list_project_preserves_creator_supplied_product_order():
+    root = make_repo(with_compare=False)
+    third = FACTS_A.replace("B0TEST0001", "B0TEST0003").replace("FrostGuard", "ThirdBrand").replace(
+        "FrostGuard Under Door Draft Stopper 36 Inch", "ThirdBrand Door Draft Stopper")
+    d = root / "projects" / "B0TEST0003"
+    d.mkdir()
+    (d / "facts.yaml").write_text(third)
+    list_dir = root / "projects" / "TOP-THREE"
+    list_dir.mkdir()
+    (list_dir / "list.yaml").write_text("products: [B0TEST0002, B0TEST0001, B0TEST0003]\norder: countdown\n")
     p = proj.load_project(root, "TOP-THREE")
     assert [x.name for x in p.products] == ["B0TEST0002", "B0TEST0001", "B0TEST0003"]
 
