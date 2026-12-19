@@ -91,7 +91,7 @@ def words(text: str) -> list:
 
 def fact_items(facts: dict) -> list:
     items = []
-    for k in ("manufacturer_claims", "specs", "hands_on_notes", "pros", "cons", "not_for"):
+    for k in ("manufacturer_claims", "specs", "hands_on_notes", "pros", "cons", "not_for", "use_cases"):
         items += [str(x) for x in (facts.get(k) or [])]
     for k in ("product_name", "brand", "short_name", "category", "audience"):
         if facts.get(k):
