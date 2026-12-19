@@ -1,0 +1,85 @@
+"""Render a Shorts script with the connected video agent without changing its repository.
+
+The adapter uses the video agent's public Python package from the workflow checkout.
+It places the one approved comments CTA in the renderer's own outro slot, suppresses
+the renderer's automatic end card in memory, and keeps affiliate disclosure in
+description.txt / pinned_comment.txt only.
+"""
+from __future__ import annotations
+
+import os
+import sys
+from argparse import Namespace
+from pathlib import Path
+
+
+def main() -> None:
+    root = Path(__file__).resolve().parent
+    video_root = root / "video-agent"
+    if not video_root.is_dir():
+        raise SystemExit("The connected video-agent checkout is missing.")
+    sys.path.insert(0, str(video_root))
+
+    from adagent import cli  # imported only after the connected checkout is on sys.path
+
+    project_name = os.environ.get("VIDEO_PROJECT", "").strip()
+    if not project_name:
+        raise SystemExit("VIDEO_PROJECT is not set.")
+    script_path = root / "output" / os.environ.get("PROJECT", project_name) / "script.md"
+    if not script_path.is_file():
+        raise SystemExit(f"Generated Shorts script is missing: {script_path}")
+
+    args = Namespace(
+        asin=project_name,
+        length="shorts",
+        template=os.environ.get("TEMPLATE", "best"),
+        voice=os.environ.get("VOICE", "inworld_female"),
+        width=1080,
+        height=1920,
+        fps=None,
+        crf=None,
+        no_vision=False,
+        reselect=False,
+        all_assets=False,
+        max_seconds=None,
+        no_length_check=False,
+        cmd="render",
+    )
+
+    # _prep loads the renderer's own project/facts/assets and applies its normal checks.
+    cfg, project, entries, warnings = cli._prep(args)
+    # The video agent's SHORTS_FORMAT switch forces an in-video disclosure. Override
+    # that setting on this in-memory config only; the checked-out repository is untouched.
+    cfg["video"]["width"], cfg["video"]["height"] = 1080, 1920
+    cfg["cta"]["intro"] = False
+    cfg["cta"]["outro"] = False
+    cfg["disclosure"]["mode"] = "description_only"
+    cfg["length"].update({"min_minutes": 0.10, "max_minutes": 0.50, "target_minutes": 0.42})
+
+    script = cli.S.md_to_script(script_path.read_text(encoding="utf-8"))
+    cta = "The link is in the comments." if project.compare is None else "The links are in the comments."
+    cta_rows = [s for s in script["segments"] if s["text"].strip() == cta]
+    if len(cta_rows) != 1 or not script["segments"] or script["segments"][-1] is not cta_rows[0]:
+        raise SystemExit("Shorts handoff requires exactly one final comments CTA; refusing to render.")
+    # The renderer otherwise appends its stock subscribe/like/share/thanks outro.
+    # Using its own-outro path prevents that; the CTA remains the only spoken close.
+    cta_rows[0]["section"] = "outro"
+
+    original_assemble = cli.S.assemble
+
+    def assemble_without_endcard(current_script, current_project, current_cfg):
+        segments = original_assemble(current_script, current_project, current_cfg)
+        for segment in segments:
+            segment.pop("endcard", None)
+        spoken_outros = [s for s in segments if s["section"] == "outro"]
+        if len(spoken_outros) != 1 or spoken_outros[0]["text"].strip() != cta:
+            raise RuntimeError("Renderer assembly added or changed spoken outro content.")
+        return segments
+
+    # In-memory adapter only. No source file in amazon-video-agent is edited.
+    cli.S.assemble = assemble_without_endcard
+    cli.run_render(args, cfg, project, entries, warnings, script)
+
+
+if __name__ == "__main__":
+    main()
