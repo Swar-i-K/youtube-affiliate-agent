@@ -263,6 +263,16 @@ def evidence_items_for(project, product: str = "all") -> list:
     return [rules.clean_text(str(item)) for key in keys for item in (facts.get(key) or []) if str(item).strip()]
 
 
+def shorts_text_supported(text: str, refs: list, facts: dict) -> bool:
+    """Check narration against cited facts without counting the product name's own numbers."""
+    clean = text
+    for key in ("product_name", "brand", "short_name"):
+        name = str(facts.get(key) or "").strip()
+        if name:
+            clean = re.sub(re.escape(name), " ", clean, flags=re.I)
+    return rules.supported_by(clean, refs, 0.30)
+
+
 def shorts_issues(segs: list, project) -> list:
     """Validate final Shorts narration after filtering: product coverage, exact names and cited facts."""
     issues = []
@@ -278,7 +288,7 @@ def shorts_issues(segs: list, project) -> list:
             refs.extend(s.get("fact_refs") or [])
             if not s.get("fact_refs"):
                 issues.append(f"line [{s['id']}] has no verified fact_refs")
-            elif not rules.supported_by(s["text"], s["fact_refs"], 0.30):
+            elif not shorts_text_supported(s["text"], s["fact_refs"], project.facts):
                 issues.append(f"line [{s['id']}] is not supported by its cited fact_refs")
         unique = list(dict.fromkeys(refs))
         if not 2 <= len(unique) <= 5:
@@ -296,7 +306,7 @@ def shorts_issues(segs: list, project) -> list:
             refs = list(dict.fromkeys(row.get("fact_refs") or []))
             if not 2 <= len(refs) <= 5:
                 issues.append(f"product {i} needs 2–5 distinct fact_refs; found {len(refs)}")
-            elif not rules.supported_by(row["text"], refs, 0.30):
+            elif not shorts_text_supported(row["text"], refs, sub.facts):
                 issues.append(f"product {i} narration is not supported by its cited fact_refs")
     return issues
 
@@ -350,7 +360,7 @@ def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
                 fix.append("fact_refs must be exact fact items copied from this product's FACTS")
             if not fact_refs:
                 fix.append("Shorts narration must cite at least one exact product fact in fact_refs")
-            elif not rules.supported_by(text, fact_refs, 0.30):
+            elif not shorts_text_supported(text, fact_refs, project.facts if project.kind == "single" else project.products[int(prod) - 1].facts):
                 fix.append("narration is not supported by its cited fact_refs")
         if source == "claim" and not rules.ATTRIBUTION.search(text):
             warn.append("brand claim without attribution (the brand says / designed to)")
