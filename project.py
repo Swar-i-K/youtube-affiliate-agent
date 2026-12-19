@@ -24,7 +24,7 @@ AMAZON_LINK_RE = re.compile(r"^https://((www\.)?amazon\.[a-z.]{2,6}/|link\.amazo
 IMG_EXT = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
 VID_EXT = {".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi"}
 PLACEHOLDER_RE = re.compile(r"\bTODO\b|X{5,}", re.I)
-FACT_LISTS = ["manufacturer_claims", "specs", "hands_on_notes", "pros", "cons", "not_for"]
+FACT_LISTS = ["manufacturer_claims", "specs", "hands_on_notes", "pros", "cons", "not_for", "use_cases"]
 FENCE_RE = re.compile(r"^\s*```[A-Za-z0-9_-]*\s*$")
 
 
