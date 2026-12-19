@@ -143,8 +143,8 @@ def build_prompt(project, cfg: dict, ctx: dict, style_text: str, n_words: int, n
                     "The final and ONLY spoken CTA must be exactly: 'Check the comments for the links.' Avoid unsupported head-to-head claims.")
     if project.conf.get("shorts_source_kind") == "list":
         n = len(project.products)
-        sections = ("Shorts list structure matching a ranked product countdown: begin with one brief intro explaining the buyer need/use case; then cover EVERY pick in exact supplied order, each as its own numbered entry. For each entry, say the rank, product name, and 2-3 useful fact-backed pros/features in 1-2 natural spoken sentences, explaining what makes it useful and for whom. End with exactly one short closing CTA. "
-                    "Use the reference style: quick practical intro, concise product-by-product descriptions, no long analysis, no repeated product names, no filler. "
+        sections = ("Shorts list structure matching a ranked product countdown: cover EVERY pick in exact supplied order. Use one short spoken sentence per product: say its name and the most useful one or two fact-backed features, compressed into the fewest natural words. Keep the buyer-problem hook to one brief sentence and use exactly one closing CTA. "
+                    "This is a hard 30-second maximum, including the CTA. Aim for about 35-40 spoken words total. Product facts get the time; do not spend time on channel promotion, introductions, transitions or summaries. "
                     "No greetings, requests to like/share/subscribe/follow, thank-you notes, recap phrases, affiliate disclosures, affiliate URLs, Amazon mentions or promotional callouts. "
                     "The final and ONLY spoken CTA must be exactly: 'Check the comments for the links.'")
         schema_extra = '"comparison_points": [],'
