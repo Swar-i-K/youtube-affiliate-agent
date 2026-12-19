@@ -487,13 +487,13 @@ def enforce_shorts_cta(segs: list, project) -> list:
         cta = "Check the comments for the links."
 
     banned = re.compile(
-        r"\\bsubscribe\\b|\\bshare\\b|\\blike\\b|\\bfollow\\b|"
-        r"\\bthank(?:s| you)\\b|\\bthanks for watching\\b|"
-        r"\\bthat(?:'s| is| was) the rundown\\b|"
-        r"\\bthat's our list\\b|\\bthat's the list\\b",
+        r"\bsubscribe\b|\bshare\b|\blike\b|\bfollow\b|"
+        r"\bthank(?:s| you)\b|\bthanks for watching\b|"
+        r"\bthat(?:'s| is| was) the rundown\b|"
+        r"\bthat's our list\b|\bthat's the list\b",
         re.I,
     )
-    cta_pattern = re.compile(r"\\bcheck(?: the)? comments? for(?: the)? links?\\b", re.I)
+    cta_pattern = re.compile(r"\bcheck(?: the)? comments? for(?: the)? links?\b", re.I)
     kept = [x for x in segs if not banned.search(x["text"]) and not cta_pattern.search(x["text"])]
     kept.append({
         "id": "",
