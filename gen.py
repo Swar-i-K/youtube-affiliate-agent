@@ -50,7 +50,7 @@ def estimate_minutes(segs: list, cfg: dict) -> float:
             n_hook += 1
         n_hook = max(1, min(n_hook, 3))
         body = body[:n_hook] + [{"section": "disclosure", "text": "x " * t.get("disclosure_words", 24)}] + body[n_hook:]
-    allsegs = body + [{"section": "outro", "text": "x " * t.get("outro_words", 22)}]
+    allsegs = body if cfg.get("length") == "shorts" else body + [{"section": "outro", "text": "x " * t.get("outro_words", 22)}]
     words = sum(word_count(x["text"]) for x in allsegs)
     secs = words / (t["wpm"] / 60.0) + len(allsegs) * t["pause_sentence"]
     prev = None
@@ -67,7 +67,8 @@ def target_words(cfg: dict, target_minutes: float, n_sections: int = 8) -> tuple
     for _ in range(4):
         lines = max(5, int(words / 13))
         secs = target_minutes * 60 - t["lead_in"] - t["tail"] - lines * t["pause_sentence"] - n_sections * t["pause_section"]
-        words = max(55, int(secs * t["wpm"] / 60.0) - t.get("outro_words", 22))
+        shorts = cfg.get("length") == "shorts"
+        words = max(35 if shorts else 55, int(secs * t["wpm"] / 60.0) - (0 if shorts else t.get("outro_words", 22)))
     return words, max(8, int(words / 15))
 
 
@@ -434,7 +435,7 @@ def fit_length(segs: list, cfg: dict, lo: float, hi: float) -> tuple:
     """Cut priority-3 then priority-2 lines (never the first hook line or the last verdict line) until under the maximum."""
     cut, segs = [], list(segs)
     for pr in (3, 2):
-        while estimate_minutes(segs, cfg) > hi - 0.1:
+        while estimate_minutes(segs, cfg) > (hi if cfg.get("length") == "shorts" else hi - 0.1):
             last_verdict = next((x for x in reversed(segs) if x["section"] == "verdict"), None)
             cands = [x for x in segs if x["priority"] == pr and x is not segs[0] and x is not last_verdict]
             if not cands:
@@ -523,8 +524,8 @@ def make_script(project, cfg: dict, style_text: str) -> dict:
     key, preset = preset_for(project, cfg)
     lo, hi, target = preset["min_minutes"], preset["max_minutes"], preset["target_minutes"]
     if cfg.get("length") == "shorts" and project.conf.get("shorts_source_kind") == "list":
-        # Ranked list narration needs room for a brief intro and 1-2 useful sentences per product.
-        target = min(2.85, max(0.70, 0.22 + 0.28 * len(project.products)))
+        # All ranked-list Shorts, including five-product lists, must fit within 30 seconds.
+        lo, hi, target = 0.25, 0.50, 0.45
     n_words, n_lines = target_words(cfg, target)
     notes = []
     prompt = build_prompt(project, cfg, ctx, style_text, n_words, n_lines)
@@ -582,7 +583,7 @@ def make_script(project, cfg: dict, style_text: str) -> dict:
 
     # ---- the video agent's length window
     est, cut = estimate_minutes(segs, cfg), []
-    if est > hi - 0.1:
+    if est > (hi if cfg.get("length") == "shorts" else hi - 0.1):
         segs, cut = fit_length(segs, cfg, lo, hi)
         renumber(segs)
         notes.append(f"Script was {est:.1f} min; {len(cut)} low-priority line(s) were cut toward the {hi} minute limit.")
