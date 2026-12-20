@@ -137,7 +137,7 @@ def build_prompt(project, cfg: dict, ctx: dict, style_text: str, n_words: int, n
         spoken_name = str(project.facts.get("short_name") or project.facts.get("product_name") or "").strip()
         sections = (f"Shorts structure: start immediately with this product name from facts.yaml in the first spoken line: {spoken_name!r}. Use short_name when present; otherwise use product_name. Do NOT expand it to or require the longer full product_name. No hook, intro, context, recap or sign-off. Write 2–5 concise product-feature lines, each with practical benefits or buying reasons. Use only this product's facts. "
                     "IMPORTANT JSON SECTION RULE: put EVERY spoken product-narration segment in section='features'. Do not use overview, hook, context, who_for, who_skip or verdict for product narration. "
-                    "For EVERY narration segment, return fact_refs containing 1–2 exact, complete fact items copied verbatim from this product FACTS. The narration must accurately describe those referenced facts. Do not write a line without fact_refs. "
+                    "Across the COMPLETE Short, cite at least TWO DIFFERENT exact FACTS items (2–5 distinct fact_refs total). A repeated fact counts only once. If one line cannot naturally cover two facts, write another concise narration line. Each narration segment must cite 1–2 exact complete fact items copied verbatim from this product FACTS, accurately described in that line. Do not write a line without fact_refs. "
                     "Do not invent personal testing or first-person experience. Keep the complete spoken script, including CTA, within 30 seconds. No greetings, channel promotion, affiliate promotion, Amazon mentions, prices or unnecessary explanation. "
                     "The final and ONLY spoken CTA must be exactly: 'The link is in the comments.'")
     elif cfg.get("length") == "shorts" and project.kind == "compare":
@@ -662,32 +662,52 @@ def make_script(project, cfg: dict, style_text: str) -> dict:
     title = rules.clean_text(str(raw.get("title", "")))
     intro = rules.clean_text(str(raw.get("description_intro", "")))
 
-    # ---- one repair round: the exact problems go back to the model
-    fixes = [f"line [{x['id']}] ({x['text'][:60]}...): " + "; ".join(x["fix"]) for x in segs if x["fix"]]
-    _, kissues = keyword_issues(segs, title, intro, ctx, cfg)
-    tissues = title_problems(title, intro, ctx)
-    present = {x["section"] for x in segs}
-    structure = shorts_issues(segs, project) if cfg.get("length") == "shorts" else [f"missing section '{x}'" for x in ("hook", "verdict") if x not in present]
-    if fixes or kissues or tissues or structure:
-        feedback = "\n- ".join(fixes + kissues + tissues + structure)
-        repair = (f"{prompt}\n\nYOUR PREVIOUS ANSWER:\n{json.dumps(raw, ensure_ascii=False)}\n\n"
-                  f"Fix ONLY these problems, keep everything else, and return the COMPLETE corrected JSON:\n- {feedback}\n")
+    # ---- up to two repair rounds; a repair must reduce hard failures
+    def validation_issues(candidate, candidate_segs):
+        fixes = [f"line [{x['id']}] ({x['text'][:60]}...): " + "; ".join(x["fix"]) for x in candidate_segs if x["fix"]]
+        candidate_title = rules.clean_text(str(candidate.get("title", "")))
+        candidate_intro = rules.clean_text(str(candidate.get("description_intro", "")))
+        _, kissues = keyword_issues(candidate_segs, candidate_title, candidate_intro, ctx, cfg)
+        tissues = title_problems(candidate_title, candidate_intro, ctx)
+        present = {x["section"] for x in candidate_segs}
+        structure = shorts_issues(candidate_segs, project) if cfg.get("length") == "shorts" else [
+            f"missing section '{x}'" for x in ("hook", "verdict") if x not in present
+        ]
+        return fixes + kissues + tissues + structure
+
+    def validation_score(candidate_segs):
+        hard = sum(1 for x in candidate_segs if x["fix"])
+        structural = len(shorts_issues(candidate_segs, project)) if cfg.get("length") == "shorts" else 0
+        return hard + structural
+
+    issues = validation_issues(raw, segs)
+    for repair_round in range(2):
+        if not issues:
+            break
+        feedback = "\\n- ".join(issues)
+        evidence_note = ""
+        if cfg.get("length") == "shorts" and project.kind == "single":
+            evidence_note = ("\\nEVIDENCE REPAIR REQUIREMENT: the complete Short must cite at least TWO DIFFERENT exact fact items. "
+                             "Choose only from this product evidence list:\\n- "
+                             + "\\n- ".join(evidence_items_for(project, "1")) + "\\n")
+        repair = (f"{prompt}\\n\\nYOUR PREVIOUS ANSWER:\\n{json.dumps(raw, ensure_ascii=False)}\\n\\n"
+                  f"REPAIR ROUND {repair_round + 1}: fix every listed hard failure. Preserve valid narration. "
+                  f"Return the COMPLETE corrected JSON with distinct exact fact_refs where required:\\n- {feedback}"
+                  f"{evidence_note}\\n")
         try:
-            raw2 = _ask(repair, cfg, 0.3)
-            segs2 = validate_segments(raw2.get("segments"), project, ctx, cfg)
-            n_bad = lambda ss: sum(1 for x in ss if x["fix"])   # noqa: E731
-            score1 = n_bad(segs) + (len(shorts_issues(segs, project)) if cfg.get("length") == "shorts" else 0)
-            score2 = n_bad(segs2) + (len(shorts_issues(segs2, project)) if cfg.get("length") == "shorts" else 0)
-            if segs2 and score2 <= score1:
-                raw, segs = raw2, segs2
-                title = rules.clean_text(str(raw2.get("title", ""))) or title
-                intro = rules.clean_text(str(raw2.get("description_intro", ""))) or intro
+            repaired = _ask(repair, cfg, 0.2)
+            repaired_segs = validate_segments(repaired.get("segments"), project, ctx, cfg)
+            if repaired_segs and validation_score(repaired_segs) < validation_score(segs):
+                raw, segs = repaired, repaired_segs
+                title = rules.clean_text(str(raw.get("title", ""))) or title
+                intro = rules.clean_text(str(raw.get("description_intro", ""))) or intro
+                issues = validation_issues(raw, segs)
             else:
-                notes.append("The repair attempt was not better than the first draft, so the first draft was kept.")
+                notes.append(f"Repair round {repair_round + 1} did not reduce hard validation failures; the safer draft was retained.")
         except llm.LLMUnavailable:
             raise
         except Exception as e:  # noqa: BLE001
-            notes.append(f"Repair attempt failed: {e}")
+            notes.append(f"Repair round {repair_round + 1} failed: {e}")
 
     # ---- lines that still break a hard rule are removed, never shipped
     dropped = [{"text": x["text"], "why": x["fix"]} for x in segs if x["fix"]]
