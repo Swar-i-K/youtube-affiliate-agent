@@ -134,19 +134,22 @@ def build_prompt(project, cfg: dict, ctx: dict, style_text: str, n_words: int, n
                         'Do NOT pick a winner; say which kind of buyer each product suits. Words like better, best, wins, beats are not allowed.')
                      + '\n- "product" is "1", "2" or "3" for a line about ONE product (its own product_N section always uses that number) and "all" otherwise.')
     if cfg.get("length") == "shorts" and project.kind == "single":
-        sections = ("Shorts structure: start immediately with the exact full product_name in the first spoken line; no hook, intro, context, recap or sign-off. Write 2–5 concise product-feature lines, each with practical benefits or buying reasons. Use only this product's facts. "
+        spoken_name = str(project.facts.get("short_name") or project.facts.get("product_name") or "").strip()
+        sections = (f"Shorts structure: start immediately with this product name from facts.yaml in the first spoken line: {spoken_name!r}. Use short_name when present; otherwise use product_name. Do NOT expand it to or require the longer full product_name. No hook, intro, context, recap or sign-off. Write 2–5 concise product-feature lines, each with practical benefits or buying reasons. Use only this product's facts. "
                     "IMPORTANT JSON SECTION RULE: put EVERY spoken product-narration segment in section='features'. Do not use overview, hook, context, who_for, who_skip or verdict for product narration. "
                     "For EVERY narration segment, return fact_refs containing 1–2 exact, complete fact items copied verbatim from this product FACTS. The narration must accurately describe those referenced facts. Do not write a line without fact_refs. "
                     "Do not invent personal testing or first-person experience. Keep the complete spoken script, including CTA, within 30 seconds. No greetings, channel promotion, affiliate promotion, Amazon mentions, prices or unnecessary explanation. "
                     "The final and ONLY spoken CTA must be exactly: 'The link is in the comments.'")
     elif cfg.get("length") == "shorts" and project.kind == "compare":
-        sections = ("Shorts structure: start immediately with the exact full product_name of product one. No intro, context, transitions, recap or sign-off. Include exactly one narration segment for EACH product, in supplied order. Each segment must say that product's exact full product_name and cover 2–5 distinct, useful, fact-backed features or buying reasons. Never mix facts between products. "
+        sections = ("Shorts structure: start immediately with product one's spoken name from facts.yaml. For each product, use short_name when present; otherwise use product_name. Do NOT expand a short_name to or require the longer full product_name. No intro, context, transitions, recap or sign-off. Include exactly one narration segment for EACH product, in supplied order. Each segment must say that product's chosen spoken name and cover 2–5 distinct, useful, fact-backed features or buying reasons. Never mix facts between products. "
                     "For EACH product segment, return fact_refs containing 2–5 exact, complete fact items copied verbatim from THAT product's FACTS. The narration must accurately describe those referenced facts. Do not invent personal testing or first-person experience. "
                     "Keep the complete spoken script, including CTA, within 30 seconds. No greetings, channel promotion, affiliate promotion, Amazon mentions, prices or repeated points. "
                     "The final and ONLY spoken CTA must be exactly: 'The links are in the comments.' Do not make unsupported head-to-head claims.")
     if project.conf.get("shorts_source_kind") == "list":
         n = len(project.products)
-        sections = ("Shorts list structure: start immediately with product one; no hook, intro, context, transition, recap or sign-off. Cover EVERY pick in exact supplied order. Use exactly one concise spoken segment per product, saying its exact full product_name and 2–5 distinct useful fact-backed features, practical benefits or buying reasons. End with exactly one CTA. "
+        spoken_names = [str(s.facts.get("short_name") or s.facts.get("product_name") or "").strip() for s in project.products]
+        sections = ("Shorts list structure: start immediately with product one; no hook, intro, context, transition, recap or sign-off. Cover EVERY pick in exact supplied order. For each product, use short_name from facts.yaml when present; otherwise use product_name. Do NOT expand a short_name to or require the longer full product_name. Use exactly one concise spoken segment per product, saying its chosen spoken name and 2–5 distinct useful fact-backed features, practical benefits or buying reasons. End with exactly one CTA. "
+                    + "Product spoken names in supplied order: " + json.dumps(spoken_names, ensure_ascii=False) + ". "
                     "For EACH product segment, return fact_refs containing 2–5 exact, complete fact items copied verbatim from THAT product's FACTS. The narration must accurately describe those referenced facts. Do not invent personal testing or first-person experience. "
                     "This is a hard 30-second maximum, including the CTA. Aim for a natural 20–30 second read, never over 30 seconds. For a five-product list, aim for about 60–68 spoken words total including the CTA; compress wording, never omit a product or its facts. If all products cannot fit, fail clearly rather than dropping products. "
                     "No greetings, requests to like/share/subscribe/follow, thank-you notes, recap phrases, affiliate disclosures, affiliate URLs, Amazon mentions or promotional callouts. "
@@ -285,15 +288,15 @@ def shorts_text_supported(text: str, refs: list, facts: dict) -> bool:
 
 
 def shorts_issues(segs: list, project) -> list:
-    """Validate final Shorts narration after filtering: product coverage, exact names and cited facts."""
+    """Validate final Shorts narration after filtering: product coverage, facts.yaml spoken names and cited facts."""
     issues = []
     if project.kind == "single":
         body = [s for s in segs if s["section"] in {"features", "in_use", "limits"}]
-        name = str(project.facts.get("product_name") or "").strip()
+        name = str(project.facts.get("short_name") or project.facts.get("product_name") or "").strip()
         if not body:
             return ["no product narration survived Shorts cleanup"]
         if name and name.casefold() not in body[0]["text"].casefold():
-            issues.append("the first spoken product line must contain the exact full product_name")
+            issues.append("the first spoken product line must contain the product name from facts.yaml (short_name if present, otherwise product_name)")
         refs = []
         for s in body:
             refs.extend(s.get("fact_refs") or [])
@@ -311,9 +314,9 @@ def shorts_issues(segs: list, project) -> list:
                 issues.append(f"product {i} ({sub.facts.get('product_name', sub.name)}) needs exactly one narration segment; found {len(rows)}")
                 continue
             row = rows[0]
-            name = str(sub.facts.get("product_name") or "").strip()
+            name = str(sub.facts.get("short_name") or sub.facts.get("product_name") or "").strip()
             if name and name.casefold() not in row["text"].casefold():
-                issues.append(f"product {i} narration must contain its exact full product_name")
+                issues.append(f"product {i} narration must contain its spoken name from facts.yaml (short_name if present, otherwise product_name)")
             refs = list(dict.fromkeys(row.get("fact_refs") or []))
             if not 2 <= len(refs) <= 5:
                 issues.append(f"product {i} needs 2–5 distinct fact_refs; found {len(refs)}")
