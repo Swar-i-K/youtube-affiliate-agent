@@ -704,7 +704,7 @@ def make_script(project, cfg: dict, style_text: str) -> dict:
             detail = "; ".join(issues) if issues else "the final script does not contain exactly one final comments CTA"
             if "no product narration survived Shorts cleanup" in detail:
                 rejected = [
-                    f"{d['text'][:100]!r} => {', '.join(d.get('why') or []) or 'removed by Shorts cleanup'}"
+                    f"{x['text'][:100]!r} => {', '.join(x.get('why') or []) or 'removed by Shorts cleanup'}"
                     for x in dropped
                 ]
                 detail += ". Rejected narration diagnostics: " + (" | ".join(rejected) if rejected else "model returned no usable narration segments")
