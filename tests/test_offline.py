@@ -586,6 +586,43 @@ def test_single_shorts_normalizes_valid_product_narration_sections():
     assert script["segments"][-1]["text"] == "The link is in the comments."
 
 
+class ShortNameOnlyShortsLLM:
+    def __call__(self, prompt, model, max_tokens, temperature=0.3):
+        assert "Use short_name when present" in prompt
+        data = {
+            "title": "Door Draft Stopper: FrostGuard Quick Look",
+            "description_intro": "A concise door draft stopper overview based on product facts.",
+            "tags": ["door draft stopper"],
+            "hashtags": ["#DoorDraftStopper"],
+            "segments": [
+                {
+                    **seg("features",
+                          "FrostGuard: the brand says its foam core fits gaps up to 2 inches.",
+                          "claim", kws=["door draft stopper"], p=1),
+                    "fact_refs": ["Foam core fits gaps up to 2 inches"],
+                },
+                {
+                    **seg("features",
+                          "The listing says its adhesive strip needs no tools for installation.",
+                          "claim", p=1),
+                    "fact_refs": ["Adhesive strip, no tools needed"],
+                },
+            ],
+        }
+        return json.dumps(data)
+
+
+def test_single_shorts_accepts_facts_yaml_short_name_without_full_product_name():
+    root = make_repo(with_compare=False)
+    summary, out = run_shorts(root, "B0TEST0001", ShortNameOnlyShortsLLM())
+    assert summary["status"] == "success", summary
+    script = json.loads((out / "B0TEST0001" / "script.json").read_text())
+    narration = script["segments"][:-1]
+    assert narration[0]["text"].startswith("FrostGuard:")
+    assert "FrostGuard Under Door Draft Stopper 36 Inch" not in narration[0]["text"]
+    assert script["segments"][-1]["text"] == "The link is in the comments."
+
+
 def test_single_shorts_keeps_product_facts_and_one_final_cta():
     root = make_repo(with_compare=False)
     summary, out = run_shorts(root, "B0TEST0001", FakeShortsLLM())
