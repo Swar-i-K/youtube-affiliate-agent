@@ -815,6 +815,19 @@ def test_compare_script_md_is_read_by_the_real_video_agent():
     assert all("has no photos/clips" in e for e in r["errors"])          # the only complaint is about missing footage files
 
 
+
+def test_shorts_renderer_adds_missing_timing_config_safely():
+    import render_shorts
+    cfg = {"video": {}, "length": {}}
+    render_shorts._apply_shorts_timing(cfg)
+    assert cfg["timing"] == {
+        "lead_in": 0.20,
+        "tail": 2.00,
+        "pause_sentence": 0.12,
+        "pause_section": 0.04,
+    }
+
+
 if __name__ == "__main__":
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
     failed = 0
