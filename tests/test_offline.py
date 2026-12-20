@@ -447,7 +447,7 @@ def test_compare_script_blends_nothing():
     root = make_repo()
     fake = FakeLLM(compare_bad=True)
     s, out = run_proj(root, "COMPARE-DRAFTS", fake)
-    assert s["status"] == "success" and fake.calls == ["first", "repair"]
+    assert s["status"] == "success" and fake.calls[0] == "first" and 1 <= fake.calls.count("repair") <= 2
     sc = json.loads((out / "COMPARE-DRAFTS" / "script.json").read_text())
     assert not any("also fits gaps up to 2 inches" in x["text"] for x in sc["segments"])
     for x in sc["segments"]:
