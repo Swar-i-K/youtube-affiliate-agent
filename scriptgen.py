@@ -289,29 +289,49 @@ def shorts_text_supported(text: str, refs: list, facts: dict) -> bool:
     # multiple independently verified features (for example, the design AND
     # the draft-blocking function); requiring one fact to cover the whole line
     # incorrectly rejects that natural construction.
-    narration_only = {"add", "feature", "include", "come", "look", "cute", "while"}
+    # Natural spoken wording often differs from catalog phrasing. Normalize
+    # common, meaning-preserving product-language variants, while retaining a
+    # strict requirement that every content term map to cited evidence.
+    aliases = {
+        "blocks": "block", "blocking": "block", "prevents": "block", "prevent": "block",
+        "keeps": "keep", "stays": "stay", "stopping": "stop", "stops": "stop",
+        "seals": "seal", "sealing": "seal", "closes": "close",
+        "gaps": "gap", "doors": "door", "bugs": "insects", "bug": "insect",
+        "warm": "hot", "cool": "cold", "grey": "gray", "weighted": "weight",
+        "weighting": "weight", "construction": "build", "designed": "design",
+        "fits": "fit", "fitting": "fit", "adds": "add", "added": "add",
+        "helps": "help", "helping": "help", "underneath": "under",
+        "stopper": "stop", "drafts": "draft",
+    }
+    narration_only = {
+        "a", "an", "the", "and", "or", "but", "for", "to", "of", "in", "on",
+        "at", "by", "with", "from", "as", "it", "its", "this", "that", "these",
+        "those", "is", "are", "was", "were", "be", "been", "being", "has", "have",
+        "had", "can", "may", "will", "would", "could", "should", "their", "your",
+        "you", "who", "if", "while", "like", "also", "just", "really", "very",
+        "practical", "cute", "adds", "add", "look", "looks", "feature", "features",
+        "include", "includes", "come", "comes", "acting", "giving", "give",
+    }
     def tokens(value):
         result = set()
         for word in rules.words(value):
-            # Light normalization handles common inflections without importing
-            # a heavyweight NLP dependency (seal/seals/sealing, gap/gaps).
             if word.endswith("ing") and len(word) > 5:
                 word = word[:-3]
                 if len(word) > 2 and word[-1] == word[-2]:
                     word = word[:-1]
             elif word.endswith("ed") and len(word) > 4:
                 word = word[:-2]
-            result.add(word)
-        return result
+            elif word.endswith("s") and len(word) > 4:
+                word = word[:-1]
+            result.add(aliases.get(word, word))
+        return result - narration_only
 
-    spoken = tokens(clean) - narration_only
+    spoken = tokens(clean)
     if not spoken:
         return False
     supported = set()
     for fact in refs:
         supported.update(tokens(str(fact)))
-    # Every substantive content word must be grounded in at least one of the
-    # cited facts. Subjective presentation words are ignored, not factual claims.
     return spoken <= supported
 
 
@@ -400,6 +420,13 @@ def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
             fix.append("picks a winner but not every product has 3+ hands_on_notes")
         source = s.get("source") if s.get("source") in SOURCES else "general"
         facts_for_segment = project.facts if project.kind == "single" else (project.products[int(prod) - 1].facts if prod.isdigit() else {})
+        # A CTA is not product narration. Drop model-supplied CTA lines here;
+        # enforce_shorts_cta appends one canonical CTA after product validation.
+        if cfg.get("length") == "shorts" and re.search(
+            r"\\b(?:the )?(?:product )?links? (?:are|is) (?:in|below|down in) (?:the )?(?:comments?|pinned comments?|description|bio)\\b",
+            text, re.I
+        ):
+            continue
         fact_refs = []
         if cfg.get("length") == "shorts":
             raw_refs = s.get("fact_refs") if isinstance(s.get("fact_refs"), list) else []
@@ -415,11 +442,11 @@ def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
                 fix.append("Shorts narration must cite at least one exact product fact in fact_refs")
             elif not shorts_text_supported(text, fact_refs, project.facts if project.kind == "single" else project.products[int(prod) - 1].facts):
                 fix.append("narration is not supported by its cited fact_refs")
-        if source == "claim" and not (shorts_attributed(text, facts_for_segment) if cfg.get("length") == "shorts" else rules.ATTRIBUTION.search(text)):
-            if cfg.get("length") == "shorts":
-                fix.append("manufacturer claims must be attributed (for example, 'the brand says' or 'the listing states')")
-            else:
-                warn.append("brand claim without attribution (the brand says / designed to)")
+        # The model's generic source label is not proof that a fact is a
+        # manufacturer marketing claim. In Shorts, attribution is required only
+        # when a cited item actually comes from manufacturer_claims (checked below).
+        if source == "claim" and cfg.get("length") != "shorts" and not rules.ATTRIBUTION.search(text):
+            warn.append("brand claim without attribution (the brand says / designed to)")
         if cfg.get("length") == "shorts":
             manufacturer_claims = {rules.clean_text(str(x)).casefold() for x in (facts_for_segment.get("manufacturer_claims") or [])}
             if any(ref.casefold() in manufacturer_claims for ref in fact_refs) and not shorts_attributed(text, facts_for_segment):
