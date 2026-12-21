@@ -881,8 +881,8 @@ def test_shorts_cta_is_removed_before_product_evidence_validation():
     ctx = shorts_gen.build_context(p)
     raw = [
         {
-            **seg("features", "FrostGuard: foam fits gaps up to 2 inches.", "claim", p=1),
-            "fact_refs": ["Foam core fits gaps up to 2 inches"],
+            **seg("features", "FrostGuard: its material is foam.", "claim", p=1),
+            "fact_refs": ["Material: foam"],
         },
         seg("verdict", "The link is in the comments.", "general", p=1),
     ]
