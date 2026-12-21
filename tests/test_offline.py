@@ -871,3 +871,40 @@ if __name__ == "__main__":
             traceback.print_exc()
     print(f"\n{len(tests) - failed}/{len(tests)} passed")
     sys.exit(1 if failed else 0)
+
+
+def test_shorts_cta_is_removed_before_product_evidence_validation():
+    root = make_repo(with_compare=False)
+    p = proj.load_project(root, "B0TEST0001")
+    cfg = main.load_config(root / "config.yaml")
+    cfg["length"] = "shorts"
+    ctx = shorts_gen.build_context(p)
+    raw = [
+        {
+            **seg("features", "FrostGuard: foam fits gaps up to 2 inches.", "claim", p=1),
+            "fact_refs": ["Foam core fits gaps up to 2 inches"],
+        },
+        seg("verdict", "The link is in the comments.", "general", p=1),
+    ]
+    cleaned = shorts_gen.validate_segments(raw, p, ctx, cfg)
+    assert len(cleaned) == 1
+    assert cleaned[0]["text"].startswith("FrostGuard:")
+    assert not any("manufacturer claims must be attributed" in issue for issue in cleaned[0]["fix"])
+
+
+def test_shorts_accepts_natural_paraphrase_but_rejects_new_claims():
+    facts = {"product_name": "Sunolga Cat Draft Stopper", "brand": "Sunolga", "short_name": "Sunolga"}
+    refs = [
+        "Weighted construction keeps the stopper in place",
+        "High-density cotton and sand weighting",
+        "Helps block hot and cold air under doors",
+        "Grey cat pattern",
+    ]
+    assert shorts_gen.shorts_text_supported(
+        "Sunolga Cat Draft Stopper uses a weighted build to stay put and helps block warm and cold air under doors.",
+        refs, facts,
+    )
+    assert not shorts_gen.shorts_text_supported(
+        "Sunolga Cat Draft Stopper is waterproof and fireproof.",
+        refs, facts,
+    )
