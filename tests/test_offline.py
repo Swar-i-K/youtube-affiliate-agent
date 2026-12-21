@@ -908,3 +908,35 @@ def test_shorts_accepts_natural_paraphrase_but_rejects_new_claims():
         "Sunolga Cat Draft Stopper is waterproof and fireproof.",
         refs, facts,
     )
+
+
+def test_shorts_attribution_and_cta_regexes_handle_natural_wording():
+    facts = {
+        "product_name": "FrostGuard Under Door Draft Stopper 36 Inch",
+        "brand": "FrostGuard",
+        "short_name": "FrostGuard",
+    }
+    assert shorts_gen.shorts_text_supported(
+        "FrostGuard: the brand says its foam core fits gaps up to 2 inches.",
+        ["Foam core fits gaps up to 2 inches"],
+        facts,
+    )
+    assert shorts_gen.shorts_text_supported(
+        "The listing says its adhesive strip needs no tools for installation.",
+        ["Adhesive strip, no tools needed"],
+        facts,
+    )
+
+
+def test_shorts_rejects_unsupported_pet_suitability_paraphrase():
+    facts = {
+        "product_name": "Sunolga Cat Draft Stopper",
+        "brand": "Sunolga",
+        "short_name": "Sunolga",
+    }
+    refs = ["Grey cat pattern", "Helps block hot and cold air under doors"]
+    assert not shorts_gen.shorts_text_supported(
+        "Sunolga is a door draft stopper for pets that blocks hot and cold air under doors.",
+        refs,
+        facts,
+    )
