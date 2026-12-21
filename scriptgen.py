@@ -687,12 +687,15 @@ def make_script(project, cfg: dict, style_text: str) -> dict:
         feedback = "\\n- ".join(issues)
         evidence_note = ""
         if cfg.get("length") == "shorts" and project.kind == "single":
-            evidence_note = ("\\nEVIDENCE REPAIR REQUIREMENT: the complete Short must cite at least TWO DIFFERENT exact fact items. "
-                             "Choose only from this product evidence list:\\n- "
+            evidence_note = ("\\nEVIDENCE REPAIR REQUIREMENT: the COMPLETE Short must cite 2–5 DISTINCT exact fact items TOTAL, "
+                             "never 6 or more. Each narration line must cite only 1–2 exact facts that directly support that line. "
+                             "Remove redundant references rather than adding more facts. Choose only from this product evidence list:\\n- "
                              + "\\n- ".join(evidence_items_for(project, "1")) + "\\n")
         repair = (f"{prompt}\\n\\nYOUR PREVIOUS ANSWER:\\n{json.dumps(raw, ensure_ascii=False)}\\n\\n"
-                  f"REPAIR ROUND {repair_round + 1}: fix every listed hard failure. Preserve valid narration. "
-                  f"Return the COMPLETE corrected JSON with distinct exact fact_refs where required:\\n- {feedback}"
+                  f"REPAIR ROUND {repair_round + 1}: fix EVERY listed hard failure. Preserve valid narration and all hard rules. "
+                  f"For a single-product Short, the complete script must contain 2–5 DISTINCT fact_refs TOTAL; "
+                  f"count unique fact_refs across every narration segment, not per line. Six is a failure. "
+                  f"Do not add facts or duplicate references to reach the minimum. Return the COMPLETE corrected JSON:\\n- {feedback}"
                   f"{evidence_note}\\n")
         try:
             repaired = _ask(repair, cfg, 0.2)
