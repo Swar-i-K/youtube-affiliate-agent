@@ -316,7 +316,7 @@ def shorts_text_supported(text: str, refs: list, facts: dict) -> bool:
         "stopper": "stop", "drafts": "draft",
         "says": "say", "states": "state", "claims": "claim",
         "needs": "need", "needed": "need", "needing": "need",
-        "installation": "install", "installing": "install",
+        "installation": "need", "installing": "need",
         "covers": "cover", "covering": "cover",
     }
     narration_only = {
