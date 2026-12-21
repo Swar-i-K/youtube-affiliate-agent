@@ -289,7 +289,7 @@ def shorts_text_supported(text: str, refs: list, facts: dict) -> bool:
     # multiple independently verified features (for example, the design AND
     # the draft-blocking function); requiring one fact to cover the whole line
     # incorrectly rejects that natural construction.
-    narration_only = {"add", "feature", "include", "come", "look", "cute"}
+    narration_only = {"add", "feature", "include", "come", "look", "cute", "while"}
     def tokens(value):
         result = set()
         for word in rules.words(value):
@@ -297,8 +297,8 @@ def shorts_text_supported(text: str, refs: list, facts: dict) -> bool:
             # a heavyweight NLP dependency (seal/seals/sealing, gap/gaps).
             if word.endswith("ing") and len(word) > 5:
                 word = word[:-3]
-                if word.endswith("l"):
-                    word += "l"
+                if len(word) > 2 and word[-1] == word[-2]:
+                    word = word[:-1]
             elif word.endswith("ed") and len(word) > 4:
                 word = word[:-2]
             result.add(word)
