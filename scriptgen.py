@@ -285,6 +285,18 @@ def shorts_text_supported(text: str, refs: list, facts: dict) -> bool:
         if name:
             clean = re.sub(re.escape(name), " ", clean, flags=re.I)
 
+    # Attribution is a sourcing cue, not a product feature. Remove it before
+    # evidence matching so "the brand says..." and "according to the listing"
+    # do not make an otherwise exact paraphrase fail.
+    clean = re.sub(
+        r"\\b(?:the )?brand\\s+(?:says|states|claims|describes|reports|recommends)\\b|"
+        r"\\baccording to (?:the )?(?:product )?listing\\b|"
+        r"\\b(?:the )?listing(?:'s|’s)?(?:\\s+(?:says|states|claims|describes))?\\b",
+        " ",
+        clean,
+        flags=re.I,
+    )
+
     # Evaluate all cited facts together. A single spoken sentence can describe
     # multiple independently verified features (for example, the design AND
     # the draft-blocking function); requiring one fact to cover the whole line
@@ -302,6 +314,10 @@ def shorts_text_supported(text: str, refs: list, facts: dict) -> bool:
         "fits": "fit", "fitting": "fit", "adds": "add", "added": "add",
         "helps": "help", "helping": "help", "underneath": "under",
         "stopper": "stop", "drafts": "draft",
+        "says": "say", "states": "state", "claims": "claim",
+        "needs": "need", "needed": "need", "needing": "need",
+        "installation": "install", "installing": "install",
+        "covers": "cover", "covering": "cover",
     }
     narration_only = {
         "a", "an", "the", "and", "or", "but", "for", "to", "of", "in", "on",
