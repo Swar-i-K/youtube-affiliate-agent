@@ -816,6 +816,35 @@ def test_compare_script_md_is_read_by_the_real_video_agent():
 
 
 
+
+
+def test_shorts_support_combines_multiple_facts_and_allows_natural_paraphrase():
+    facts = {
+        "product_name": "MARWOOD Under Door Draft Stopper",
+        "brand": "MARWOOD",
+        "short_name": "MARWOOD",
+    }
+    refs = [
+        "Grey dog design",
+        "Seals gaps under doors to help block drafts",
+    ]
+    assert shorts_gen.shorts_text_supported(
+        "MARWOOD under door draft stopper adds a cute grey dog while sealing the gap.",
+        refs,
+        facts,
+    )
+
+
+def test_shorts_support_still_rejects_unsubstantiated_product_claims():
+    facts = {"product_name": "MARWOOD Under Door Draft Stopper", "short_name": "MARWOOD"}
+    refs = ["Grey dog design", "Seals gaps under doors"]
+    assert not shorts_gen.shorts_text_supported(
+        "MARWOOD has a waterproof antibacterial coating.",
+        refs,
+        facts,
+    )
+
+
 def test_shorts_renderer_adds_missing_timing_config_safely():
     import render_shorts
     cfg = {"video": {}, "length": {}}
