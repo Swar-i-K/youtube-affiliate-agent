@@ -280,7 +280,7 @@ def shorts_attributed(text: str, facts: dict) -> bool:
 def shorts_text_supported(text: str, refs: list, facts: dict) -> bool:
     """Check a spoken line against the combined cited facts, allowing natural paraphrase."""
     clean = text
-    for key in ("product_name", "brand", "short_name"):
+    for key in ("product_name", "brand", "short_name", "category"):
         name = str(facts.get(key) or "").strip()
         if name:
             clean = re.sub(re.escape(name), " ", clean, flags=re.I)
@@ -309,7 +309,7 @@ def shorts_text_supported(text: str, refs: list, facts: dict) -> bool:
         "those", "is", "are", "was", "were", "be", "been", "being", "has", "have",
         "had", "can", "may", "will", "would", "could", "should", "their", "your",
         "you", "who", "if", "while", "like", "also", "just", "really", "very",
-        "practical", "cute", "adds", "add", "look", "looks", "feature", "features",
+        "practical", "cute", "adds", "add", "use", "uses", "look", "looks", "feature", "features",
         "include", "includes", "come", "comes", "acting", "giving", "give",
     }
     def tokens(value):
