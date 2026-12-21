@@ -289,9 +289,9 @@ def shorts_text_supported(text: str, refs: list, facts: dict) -> bool:
     # evidence matching so "the brand says..." and "according to the listing"
     # do not make an otherwise exact paraphrase fail.
     clean = re.sub(
-        r"\\b(?:the )?brand\\s+(?:says|states|claims|describes|reports|recommends)\\b|"
-        r"\\baccording to (?:the )?(?:product )?listing\\b|"
-        r"\\b(?:the )?listing(?:'s|’s)?(?:\\s+(?:says|states|claims|describes))?\\b",
+        r"\b(?:the )?brand\s+(?:says|states|claims|describes|reports|recommends)\b|"
+        r"\baccording to (?:the )?(?:product )?listing\b|"
+        r"\b(?:the )?listing(?:'s|’s)?(?:\s+(?:says|states|claims|describes))?\b",
         " ",
         clean,
         flags=re.I,
@@ -439,7 +439,7 @@ def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
         # A CTA is not product narration. Drop model-supplied CTA lines here;
         # enforce_shorts_cta appends one canonical CTA after product validation.
         if cfg.get("length") == "shorts" and re.search(
-            r"\\b(?:the )?(?:product )?links? (?:are|is) (?:in|below|down in) (?:the )?(?:comments?|pinned comments?|description|bio)\\b",
+            r"\b(?:the )?(?:product )?links? (?:are|is) (?:in|below|down in) (?:the )?(?:comments?|pinned comments?|description|bio)\b",
             text, re.I
         ):
             continue
