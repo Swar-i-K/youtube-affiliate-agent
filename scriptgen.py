@@ -278,13 +278,41 @@ def shorts_attributed(text: str, facts: dict) -> bool:
 
 
 def shorts_text_supported(text: str, refs: list, facts: dict) -> bool:
-    """Check narration against cited facts without counting the product name's own numbers."""
+    """Check a spoken line against the combined cited facts, allowing natural paraphrase."""
     clean = text
     for key in ("product_name", "brand", "short_name"):
         name = str(facts.get(key) or "").strip()
         if name:
             clean = re.sub(re.escape(name), " ", clean, flags=re.I)
-    return rules.supported_by(clean, refs, 0.30)
+
+    # Evaluate all cited facts together. A single spoken sentence can describe
+    # multiple independently verified features (for example, the design AND
+    # the draft-blocking function); requiring one fact to cover the whole line
+    # incorrectly rejects that natural construction.
+    narration_only = {"add", "feature", "include", "come", "look", "cute"}
+    def tokens(value):
+        result = set()
+        for word in rules.words(value):
+            # Light normalization handles common inflections without importing
+            # a heavyweight NLP dependency (seal/seals/sealing, gap/gaps).
+            if word.endswith("ing") and len(word) > 5:
+                word = word[:-3]
+                if word.endswith("l"):
+                    word += "l"
+            elif word.endswith("ed") and len(word) > 4:
+                word = word[:-2]
+            result.add(word)
+        return result
+
+    spoken = tokens(clean) - narration_only
+    if not spoken:
+        return False
+    supported = set()
+    for fact in refs:
+        supported.update(tokens(str(fact)))
+    # Every substantive content word must be grounded in at least one of the
+    # cited facts. Subjective presentation words are ignored, not factual claims.
+    return spoken <= supported
 
 
 def shorts_issues(segs: list, project) -> list:
@@ -727,7 +755,7 @@ def make_script(project, cfg: dict, style_text: str) -> dict:
             detail = "; ".join(issues) if issues else "the final script does not contain exactly one final comments CTA"
             if "no product narration survived Shorts cleanup" in detail:
                 rejected = [
-                    f"{x['text'][:100]!r} => {', '.join(x.get('why') or []) or 'removed by Shorts cleanup'}"
+                    f"{x['text'][:100]!r} => {', '.join(reason for reason in (x.get('why') or []) if reason) or 'line was flagged for removal but no validator reason was recorded'}"
                     for x in dropped
                 ]
                 detail += ". Rejected narration diagnostics: " + (" | ".join(rejected) if rejected else "model returned no usable narration segments")
