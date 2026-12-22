@@ -588,7 +588,7 @@ def test_single_shorts_normalizes_valid_product_narration_sections():
 
 class ShortNameOnlyShortsLLM:
     def __call__(self, prompt, model, max_tokens, temperature=0.3):
-        assert "Use short_name when present" in prompt
+        assert "brand + core product reference" in prompt
         data = {
             "title": "Door Draft Stopper: FrostGuard Quick Look",
             "description_intro": "A concise door draft stopper overview based on product facts.",
@@ -618,7 +618,7 @@ def test_single_shorts_accepts_facts_yaml_short_name_without_full_product_name()
     assert summary["status"] == "success", summary
     script = json.loads((out / "B0TEST0001" / "script.json").read_text())
     narration = script["segments"][:-1]
-    assert narration[0]["text"].startswith("FrostGuard:")
+    assert narration[0]["text"].startswith("FrostGuard Under Door Draft Stopper.")
     assert "FrostGuard Under Door Draft Stopper 36 Inch" not in narration[0]["text"]
     assert script["segments"][-1]["text"] == "The link is in the comments."
 
