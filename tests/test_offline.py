@@ -838,6 +838,22 @@ def test_shorts_does_not_require_or_match_fact_refs():
     assert cleaned[0]["fact_refs"] == ["unrelated reference that is not in facts.yaml"]
     assert cleaned[1]["fact_refs"] == []
     assert shorts_gen.spoken_product_name(p.facts) == "FrostGuard Under Door Draft Stopper"
+
+
+def test_shorts_narration_is_not_rejected_by_secondary_fact_matching():
+    root = make_repo(with_compare=False)
+    p = proj.load_project(root, "B0TEST0001")
+    cfg = main.load_config(root / "config.yaml")
+    cfg["length"] = "shorts"
+    ctx = shorts_gen.build_context(p)
+    raw = [
+        seg("features", "FrostGuard Under Door Draft Stopper is waterproof and measures 99 inches.", "spec", p=1),
+        seg("features", "Its adhesive strip is indestructible and needs no tools.", "claim", p=1),
+    ]
+    cleaned = shorts_gen.validate_segments(raw, p, ctx, cfg)
+    assert all(not row["fix"] for row in cleaned)
+    assert all(not any("facts do not support" in issue or "not in the facts" in issue or "absolute wording" in issue for issue in row["fix"] + row["warn"]) for row in cleaned)
+
     assert shorts_gen.spoken_product_name({
         "brand": "Sunolga",
         "short_name": "Sunolga Cat Draft Stopper",
