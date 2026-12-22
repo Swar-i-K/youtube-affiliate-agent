@@ -321,6 +321,9 @@ def shorts_text_supported(text: str, refs: list, facts: dict) -> bool:
         "needs": "need", "needed": "need", "needing": "need",
         "installation": "need", "installing": "need",
         "covers": "cover", "covering": "cover",
+        # Product-category and placement paraphrases used in ordinary speech.
+        "snake": "stop", "inche": "inch", "fit": "place", "fitting": "place",
+        "bottom": "under", "beneath": "under",
     }
     narration_only = {
         "a", "an", "the", "and", "or", "but", "for", "to", "of", "in", "on",
