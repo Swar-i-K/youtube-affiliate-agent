@@ -1003,3 +1003,22 @@ if __name__ == "__main__":
             traceback.print_exc()
     print(f"\\n{len(tests) - failed}/{len(tests)} passed")
     sys.exit(1 if failed else 0)
+
+
+def test_single_shorts_repairs_missing_spoken_name_and_recovers_only_supported_fact_refs():
+    root = make_repo(with_compare=False)
+    p = proj.load_project(root, "B0TEST0001")
+    segments = [{
+        "id": "1", "section": "features", "text": "The foam core fits gaps up to 2 inches.",
+        "fact_refs": [], "fix": [], "warn": [], "keywords": [], "asset_ids": [],
+        "source": "claim", "priority": 1, "visual": "", "onscreen": "", "product": "all",
+    }, {
+        "id": "2", "section": "features", "text": "It has an adhesive strip, so no tools are needed.",
+        "fact_refs": [], "fix": [], "warn": [], "keywords": [], "asset_ids": [],
+        "source": "claim", "priority": 1, "visual": "", "onscreen": "", "product": "all",
+    }]
+    fixed = shorts_gen.normalize_single_shorts_segments(segments, p)
+    assert fixed[0]["text"].startswith("FrostGuard.")
+    assert "Foam core fits gaps up to 2 inches" in fixed[0]["fact_refs"]
+    assert "Adhesive strip, no tools needed" in fixed[1]["fact_refs"]
+    assert len({ref for row in fixed for ref in row["fact_refs"]}) >= 2
