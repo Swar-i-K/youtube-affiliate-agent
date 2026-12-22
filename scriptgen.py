@@ -135,10 +135,21 @@ def build_prompt(project, cfg: dict, ctx: dict, style_text: str, n_words: int, n
                      + '\n- "product" is "1", "2" or "3" for a line about ONE product (its own product_N section always uses that number) and "all" otherwise.')
     if cfg.get("length") == "shorts" and project.kind == "single":
         spoken_name = str(project.facts.get("short_name") or project.facts.get("product_name") or "").strip()
+        notes_text = str(project.facts.get("notes") or "").lower()
+        product_guard = ""
+        if "not a pet-training" in notes_text or "not a pet" in notes_text:
+            product_guard = (" PRODUCT-SPECIFIC LIMIT: this is a household door draft stopper with a cat-themed design, "
+                             "not a pet product or pet barrier. Never describe it as 'for pets', pet-safe, pet-proof, "
+                             "or suitable for use by/with animals. The cat design may appeal to cat lovers, but do not "
+                             "turn that design into a pet-suitability claim. If a search keyword contains 'for pets', "
+                             "keep that phrase in the title/description only; do not speak it as a product claim.")
         sections = (f"Shorts structure: start immediately with this product name from facts.yaml in the first spoken line: {spoken_name!r}. Use short_name when present; otherwise use product_name. Do NOT expand it to or require the longer full product_name. No hook, intro, context, recap or sign-off. Write 2–5 concise product-feature lines, each with practical benefits or buying reasons. Use only this product's facts. "
                     "IMPORTANT JSON SECTION RULE: put EVERY spoken product-narration segment in section='features'. Do not use overview, hook, context, who_for, who_skip or verdict for product narration. "
                     "Across the COMPLETE Short, cite at least TWO DIFFERENT exact FACTS items (2–5 distinct fact_refs total). A repeated fact counts only once. If one line cannot naturally cover two facts, write another concise narration line. Each narration segment must cite 1–2 exact complete fact items copied verbatim from this product FACTS, accurately described in that line. Do not write a line without fact_refs. "
-                    "Do not invent personal testing or first-person experience. Keep the complete spoken script, including CTA, within 30 seconds. No greetings, channel promotion, affiliate promotion, Amazon mentions, prices or unnecessary explanation. "
+                    "Any cited fact copied from manufacturer_claims MUST be attributed in the spoken line with wording such as 'the brand says' or 'the listing says'. Do not present a manufacturer claim as independently verified performance. "
+                    "Do not turn an intended design into a guaranteed result; avoid unsupported phrases such as 'fits most doors' or 'stays in place even when the door moves'. Explain fit limits only from the facts. "
+                    + product_guard +
+                    " Do not invent personal testing or first-person experience. Keep the complete spoken script, including CTA, within 30 seconds. No greetings, channel promotion, affiliate promotion, Amazon mentions, prices or unnecessary explanation. "
                     "The final and ONLY spoken CTA must be exactly: 'The link is in the comments.'")
     elif cfg.get("length") == "shorts" and project.kind == "compare":
         sections = ("Shorts structure: start immediately with product one's spoken name from facts.yaml. For each product, use short_name when present; otherwise use product_name. Do NOT expand a short_name to or require the longer full product_name. No intro, context, transitions, recap or sign-off. Include exactly one narration segment for EACH product, in supplied order. Each segment must say that product's chosen spoken name and cover 2–5 distinct, useful, fact-backed features or buying reasons. Never mix facts between products. "
@@ -212,7 +223,7 @@ HARD RULES
 - onscreen: at most 4 words and only a fact from FACTS, otherwise "".
 - asset_ids: 1-3 ids from AVAILABLE FOOTAGE that match what the line says; [] if none fits. Never describe something the footage does not show.
 - visual: one short direction of what the viewer sees (no faces, no prices, no star ratings, no Amazon pages, no other brands).
-- Keywords: put the primary keyword in the title, in the description_intro, and in at least 2 narration lines (one within the first 5 lines). Work each secondary keyword into 1-2 relevant lines. Never stuff, and never let a keyword imply a claim FACTS do not support.
+- Keywords: put the primary keyword in the title and description_intro. For non-Shorts, also use the primary keyword in at least 2 narration lines (one within the first 5 lines) and each secondary keyword in 1-2 relevant lines. For Shorts, keep SEO phrases in the title/description_intro; do NOT force an exact keyword into spoken narration when it is not directly supported by that line's cited fact_refs or would imply unsupported product suitability. For Shorts, use secondary keywords in the description_intro rather than forcing them into narration. Never stuff or let a keyword imply a claim FACTS do not support.
 - Do not write an affiliate disclosure, affiliate URL, Amazon Associates mention, or promotional callout in narration, onscreen text or visual directions. Affiliate links/disclosure belong only in the upload description and pinned comment, never inside the video.
 - For every Shorts type (single, VS/comparison and list), the ONLY permitted spoken CTA/closing line is exactly the one specified in that type's Shorts structure. Never ask viewers to subscribe, like or share. Never include thank-you messages (including "thank you", "thanks for watching", or similar), recap/sign-off phrases such as "that was the rundown", "that's the rundown", "that's our list", or "that's it". Do not add any other closing words.{prod_rule}
 """
@@ -528,19 +539,26 @@ def keyword_issues(segs: list, title: str, intro: str, ctx: dict, cfg: dict) -> 
             rep.append({"keyword": k, "role": role, "narration_count": total, "lines": lines, "in_title": in_title,
                         "in_intro": in_intro, "in_first_5_lines": early})
             if role == "primary":
-                if total < 2:
-                    issues.append(f"use the primary keyword '{k}' in at least 2 narration lines (found {total})")
-                if not early:
-                    issues.append(f"put the primary keyword '{k}' in one of the first 5 lines")
+                if cfg.get("length") != "shorts":
+                    if total < 2:
+                        issues.append(f"use the primary keyword '{k}' in at least 2 narration lines (found {total})")
+                    if not early:
+                        issues.append(f"put the primary keyword '{k}' in one of the first 5 lines")
+                    if total > 4:
+                        issues.append(f"the primary keyword '{k}' appears {total} times; keep it to 4 or fewer")
                 if not in_title:
                     issues.append(f"the title must contain the primary keyword '{k}'")
-                if total > 4:
-                    issues.append(f"the primary keyword '{k}' appears {total} times; keep it to 4 or fewer")
+                if not in_intro:
+                    issues.append(f"the description_intro must contain the primary keyword '{k}'")
             else:
-                if total < 1:
-                    issues.append(f"work the secondary keyword '{k}' into one relevant line")
-                if total > 2:
-                    issues.append(f"the secondary keyword '{k}' appears {total} times; keep it to 2 or fewer")
+                if cfg.get("length") == "shorts":
+                    if not in_intro:
+                        issues.append(f"work the secondary keyword '{k}' into the Shorts description_intro")
+                else:
+                    if total < 1:
+                        issues.append(f"work the secondary keyword '{k}' into one relevant line")
+                    if total > 2:
+                        issues.append(f"the secondary keyword '{k}' appears {total} times; keep it to 2 or fewer")
     return rep, issues
 
 
