@@ -322,7 +322,7 @@ def shorts_text_supported(text: str, refs: list, facts: dict) -> bool:
         "installation": "need", "installing": "need",
         "covers": "cover", "covering": "cover",
         # Product-category and placement paraphrases used in ordinary speech.
-        "snake": "stop", "inche": "inch", "fit": "place", "fitting": "place",
+        "snake": "stop", "inche": "inch", "fit": "place", "fitting": "place", "placement": "place",
         "bottom": "under", "beneath": "under",
     }
     narration_only = {
