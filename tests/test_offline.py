@@ -935,6 +935,7 @@ def test_shorts_accepts_pet_positioning_when_product_facts_identify_pet_use():
         "product_name": "Sunolga Cat Draft Stopper",
         "brand": "Sunolga",
         "short_name": "Sunolga",
+        "category": "weighted under door draft stopper",
     }
     refs = ["Pet-friendly home decor", "Helps block hot and cold air under doors"]
     assert shorts_gen.shorts_text_supported(
@@ -981,6 +982,7 @@ def test_shorts_preserves_pet_positioning_and_valid_features():
         "product_name": "Sunolga Door Draft Stopper Blocks Hot and Cold Air, 38 Inch, Gray Cat",
         "brand": "Sunolga",
         "short_name": "Sunolga Cat Draft Stopper",
+        "category": "weighted under door draft stopper",
     }
     narration = "Sunolga Cat Draft Stopper is a door draft stopper for pets that blocks hot and cold air."
     refs = ["Pet-friendly home decor", "Helps block hot and cold air under doors"]
