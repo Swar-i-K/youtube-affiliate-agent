@@ -135,20 +135,12 @@ def build_prompt(project, cfg: dict, ctx: dict, style_text: str, n_words: int, n
                      + '\n- "product" is "1", "2" or "3" for a line about ONE product (its own product_N section always uses that number) and "all" otherwise.')
     if cfg.get("length") == "shorts" and project.kind == "single":
         spoken_name = str(project.facts.get("short_name") or project.facts.get("product_name") or "").strip()
-        notes_text = str(project.facts.get("notes") or "").lower()
-        product_guard = ""
-        if "not a pet-training" in notes_text or "not a pet" in notes_text:
-            product_guard = (" PRODUCT-SPECIFIC LIMIT: this is a household door draft stopper with a cat-themed design, "
-                             "not a pet product or pet barrier. Never describe it as 'for pets', pet-safe, pet-proof, "
-                             "or suitable for use by/with animals. The cat design may appeal to cat lovers, but do not "
-                             "turn that design into a pet-suitability claim. If a search keyword contains 'for pets', "
-                             "keep that phrase in the title/description only; do not speak it as a product claim.")
+        spoken_name = str(project.facts.get("short_name") or project.facts.get("product_name") or "").strip()
         sections = (f"Shorts structure: start immediately with this product name from facts.yaml in the first spoken line: {spoken_name!r}. Use short_name when present; otherwise use product_name. Do NOT expand it to or require the longer full product_name. No hook, intro, context, recap or sign-off. Write 2–5 concise product-feature lines, each with practical benefits or buying reasons. Use only this product's facts. "
                     "IMPORTANT JSON SECTION RULE: put EVERY spoken product-narration segment in section='features'. Do not use overview, hook, context, who_for, who_skip or verdict for product narration. "
                     "Across the COMPLETE Short, cite at least TWO DIFFERENT exact FACTS items (2–5 distinct fact_refs total). A repeated fact counts only once. If one line cannot naturally cover two facts, write another concise narration line. Each narration segment must cite 1–2 exact complete fact items copied verbatim from this product FACTS, accurately described in that line. Do not write a line without fact_refs. "
                     "Any cited fact copied from manufacturer_claims MUST be attributed in the spoken line with wording such as 'the brand says' or 'the listing says'. Do not present a manufacturer claim as independently verified performance. "
                     "Do not turn an intended design into a guaranteed result; avoid unsupported phrases such as 'fits most doors' or 'stays in place even when the door moves'. Explain fit limits only from the facts. "
-                    + product_guard +
                     " Do not invent personal testing or first-person experience. Keep the complete spoken script, including CTA, within 30 seconds. No greetings, channel promotion, affiliate promotion, Amazon mentions, prices or unnecessary explanation. "
                     "The final and ONLY spoken CTA must be exactly: 'The link is in the comments.'")
     elif cfg.get("length") == "shorts" and project.kind == "compare":
@@ -400,21 +392,6 @@ def shorts_issues(segs: list, project) -> list:
     return issues
 
 
-def _strip_unsupported_pet_positioning(text: str, facts: dict) -> str:
-    """Remove only unsupported pet-suitability wording; retain the product category and every feature."""
-    notes = str(facts.get("notes") or "").lower()
-    if "not a pet-training" not in notes and "not a pet" not in notes:
-        return text
-    # Keep the true product category ("door draft stopper") and all nearby
-    # feature wording. Only remove the unsupported suitability qualifier.
-    text = re.sub(r"\\bfor (?:pets|cats and dogs)\\b", "", text, flags=re.I)
-    text = re.sub(r"\\s+([,.;:!?])", r"\\1", text)
-    text = re.sub(r"([,;:])\\s*([,;:])", r"\\1", text)
-    text = re.sub(r"\\s{2,}", " ", text)
-    return text.strip()
-
-
-
 def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
     """Clean every line and attach x["fix"] (must be repaired or dropped) and x["warn"] (shown to the creator)."""
     order = {x: i for i, x in enumerate(section_list(project))}
@@ -425,17 +402,6 @@ def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
             continue
         section = str(s.get("section", "")).strip().lower()
         text = rules.clean_text(str(s.get("text", "")))
-        if cfg.get("length") == "shorts":
-            facts_for_pet_guard = project.facts if project.kind == "single" else {}
-            if project.kind == "compare":
-                raw_product = str(s.get("product", "")).strip()
-                if raw_product.isdigit() and 1 <= int(raw_product) <= len(project.products):
-                    facts_for_pet_guard = project.products[int(raw_product) - 1].facts
-                else:
-                    match = re.fullmatch(r"product_(\\d+)", section)
-                    if match and 1 <= int(match.group(1)) <= len(project.products):
-                        facts_for_pet_guard = project.products[int(match.group(1)) - 1].facts
-            text = _strip_unsupported_pet_positioning(text, facts_for_pet_guard)
         # Single-product Shorts use one canonical narration section. Models sometimes
         # label fact-backed product lines "overview" or "who_for"; normalize those
         # valid labels instead of silently deleting the product narration at cleanup.
