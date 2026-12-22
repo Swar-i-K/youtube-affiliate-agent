@@ -697,7 +697,7 @@ def test_shorts_rejects_first_person_and_unattributed_claims():
     raw[2]["fact_refs"] = ["Foam core fits gaps up to 2 inches"]
     cleaned = shorts_gen.validate_segments(raw, p, ctx, cfg)
     assert any("first-person" in issue for issue in cleaned[0]["fix"])
-    assert any("must be attributed" in issue for issue in cleaned[1]["fix"])
+    assert not any("attributed" in issue for issue in cleaned[1]["fix"])
     assert any("Amazon mentions" in issue for issue in cleaned[2]["fix"])
 
 
@@ -973,7 +973,8 @@ notes: |
     prompt = shorts_gen.build_prompt(p, cfg, ctx, "", 45, 5)
     assert "not a pet product or pet barrier" not in prompt
     assert "keep that phrase in the title/description only" not in prompt
-    assert "MUST be attributed" in prompt
+    assert "No fact_refs are required" in prompt
+    assert "manufacturer claims directly from facts.yaml" in prompt
     assert "do NOT force an exact keyword into spoken narration" in prompt
 
 
@@ -1005,7 +1006,7 @@ if __name__ == "__main__":
     sys.exit(1 if failed else 0)
 
 
-def test_single_shorts_repairs_missing_spoken_name_and_recovers_only_supported_fact_refs():
+def test_single_shorts_repairs_missing_spoken_name_without_fact_ref_gate():
     root = make_repo(with_compare=False)
     p = proj.load_project(root, "B0TEST0001")
     segments = [{
@@ -1018,7 +1019,6 @@ def test_single_shorts_repairs_missing_spoken_name_and_recovers_only_supported_f
         "source": "claim", "priority": 1, "visual": "", "onscreen": "", "product": "all",
     }]
     fixed = shorts_gen.normalize_single_shorts_segments(segments, p)
-    assert fixed[0]["text"].startswith("FrostGuard.")
-    assert "Foam core fits gaps up to 2 inches" in fixed[0]["fact_refs"]
-    assert "Adhesive strip, no tools needed" in fixed[1]["fact_refs"]
-    assert len({ref for row in fixed for ref in row["fact_refs"]}) >= 2
+    assert fixed[0]["text"].startswith("FrostGuard Under Door Draft Stopper.")
+    assert fixed[0]["fact_refs"] == []
+    assert fixed[1]["fact_refs"] == []
