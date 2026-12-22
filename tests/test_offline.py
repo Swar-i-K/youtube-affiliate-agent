@@ -857,20 +857,7 @@ def test_shorts_renderer_adds_missing_timing_config_safely():
     }
 
 
-if __name__ == "__main__":
-    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
-    failed = 0
-    for name, fn in tests:
-        try:
-            fn()
-            print(f"PASS  {name}")
-        except Exception as e:  # noqa: BLE001
-            failed += 1
-            import traceback
-            print(f"FAIL  {name}: {e!r}")
-            traceback.print_exc()
-    print(f"\n{len(tests) - failed}/{len(tests)} passed")
-    sys.exit(1 if failed else 0)
+
 
 
 def test_shorts_cta_is_removed_before_product_evidence_validation():
@@ -940,3 +927,51 @@ def test_shorts_rejects_unsupported_pet_suitability_paraphrase():
         refs,
         facts,
     )
+
+
+def test_shorts_keywords_do_not_force_unsupported_phrases_into_narration():
+    ctx = {"usable": ["door draft stopper for pets"], "unusable": []}
+    segs = [{"id": "1", "text": "Sunolga Cat Draft Stopper blocks hot and cold air."}]
+    _, issues = shorts_gen.keyword_issues(
+        segs,
+        "Door Draft Stopper for Pets: Sunolga Cat Draft Stopper",
+        "A door draft stopper for pets search phrase, with a grey cat design.",
+        ctx,
+        {"length": "shorts", "keywords": {"secondary_max": 4}},
+    )
+    assert not any("narration" in issue for issue in issues)
+    assert not any("first 5 lines" in issue for issue in issues)
+
+
+def test_shorts_prompt_warns_against_pet_suitability_and_unattributed_claims():
+    facts = FACTS_A + '''
+notes: |
+  This is a household door draft stopper with a cat design, not a pet-training or pet-containment product.
+'''
+    root = make_repo(with_compare=False)
+    (root / "projects" / "B0TEST0001" / "facts.yaml").write_text(facts)
+    p = proj.load_project(root, "B0TEST0001")
+    cfg = copy.deepcopy(main.load_config(root / "config.yaml"))
+    cfg["length"] = "shorts"
+    ctx = shorts_gen.build_context(p)
+    prompt = shorts_gen.build_prompt(p, cfg, ctx, "", 45, 5)
+    assert "not a pet product or pet barrier" in prompt
+    assert "keep that phrase in the title/description only" in prompt
+    assert "MUST be attributed" in prompt
+    assert "do NOT force an exact keyword into spoken narration" in prompt
+
+
+if __name__ == "__main__":
+    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
+    failed = 0
+    for name, fn in tests:
+        try:
+            fn()
+            print(f"PASS  {name}")
+        except Exception as e:  # noqa: BLE001
+            failed += 1
+            import traceback
+            print(f"FAIL  {name}: {e!r}")
+            traceback.print_exc()
+    print(f"\\n{len(tests) - failed}/{len(tests)} passed")
+    sys.exit(1 if failed else 0)
