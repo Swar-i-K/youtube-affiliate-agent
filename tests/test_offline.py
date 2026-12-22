@@ -915,6 +915,21 @@ def test_shorts_attribution_and_cta_regexes_handle_natural_wording():
     )
 
 
+def test_shorts_accepts_natural_door_snake_and_compatible_fit_wording():
+    facts = {
+        "product_name": "Sunolga Door Draft Stopper Blocks Hot and Cold Air, 38 Inch, Gray Cat",
+        "brand": "Sunolga",
+        "short_name": "Sunolga Cat Draft Stopper",
+    }
+    refs = [
+        "Length: 38 inches",
+        "The product is a weighted fabric door snake, not a foam-only under-door seal or a permanently installed door sweep",
+        "Intended placement: Along the bottom of compatible doors",
+    ]
+    narration = "Sunolga Cat Draft Stopper, a 38-inch weighted door snake, fits under compatible doors."
+    assert shorts_gen.shorts_text_supported(narration, refs, facts)
+
+
 def test_shorts_accepts_pet_positioning_when_product_facts_identify_pet_use():
     facts = {
         "product_name": "Sunolga Cat Draft Stopper",
