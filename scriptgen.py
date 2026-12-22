@@ -294,16 +294,16 @@ def shorts_text_supported(text: str, refs: list, facts: dict) -> bool:
         clean = re.sub(re.escape(name), " ", clean, flags=re.I)
 
     # Normalize compact catalog wording into the equivalent spoken phrase.
-    clean = re.sub(r"\\btool[- ]free\\b", "no tools needed", clean, flags=re.I)
+    clean = re.sub(r"\btool[- ]free\b", "no tools needed", clean, flags=re.I)
 
     # Attribution is a sourcing cue, not a product feature. Remove it before
     # evidence matching so "the brand says..." and "according to the listing"
     # do not make an otherwise exact paraphrase fail.
     clean = re.sub(
-        r"\\b(?:the )?brand\\s+(?:says|states|claims|describes|reports|recommends)\\b|"
-        r"\\baccording to (?:the )?(?:product )?listing\\b|"
-        r"\\b(?:the )?listing(?:'s|’s)?(?:\\s+(?:says|states|claims|describes))?\\b|"
-        r"\\b(?:says|states|claims|describes|reports|recommends)\\b",
+        r"\b(?:the )?brand\s+(?:says|states|claims|describes|reports|recommends)\b|"
+        r"\baccording to (?:the )?(?:product )?listing\b|"
+        r"\b(?:the )?listing(?:'s|’s)?(?:\s+(?:says|states|claims|describes))?\b|"
+        r"\b(?:says|states|claims|describes|reports|recommends)\b",
         " ",
         clean,
         flags=re.I,
