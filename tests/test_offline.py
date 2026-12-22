@@ -970,7 +970,7 @@ def test_shorts_removes_only_unsupported_pet_keyword_and_keeps_valid_feature():
     }
     original = "Sunolga Cat Draft Stopper blocks hot and cold air, a door draft stopper for pets."
     cleaned = shorts_gen._strip_unsupported_pet_positioning(original, facts)
-    assert cleaned == "Sunolga Cat Draft Stopper blocks hot and cold air."
+    assert cleaned == "Sunolga Cat Draft Stopper blocks hot and cold air, a door draft stopper."
     refs = ["Helps block hot and cold air under doors"]
     assert shorts_gen.shorts_text_supported(cleaned, refs, facts)
 
