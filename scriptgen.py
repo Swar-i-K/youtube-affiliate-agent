@@ -409,16 +409,16 @@ def _strip_unsupported_pet_positioning(text: str, facts: dict) -> str:
     # design remains a valid decorative feature; only the unsupported claim
     # that the stopper is FOR pets (or cats/dogs) is removed.
     text = re.sub(
-        r"\\s*,?\\s*(?:a\\s+)?door draft stopper for (?:pets|cats and dogs)\\b",
+        r"\s*,?\s*(?:a\s+)?door draft stopper for (?:pets|cats and dogs)\b",
         "",
         text,
         flags=re.I,
     )
-    text = re.sub(r"\\bdoor draft stopper for (?:pets|cats and dogs)\\b", "", text, flags=re.I)
-    text = re.sub(r"\\bfor pets\\b", "", text, flags=re.I)
-    text = re.sub(r"\\s+([,.;:!?])", r"\\1", text)
-    text = re.sub(r"([,;:])\\s*([,;:])", r"\\1", text)
-    text = re.sub(r"\\s{2,}", " ", text)
+    text = re.sub(r"\bdoor draft stopper for (?:pets|cats and dogs)\b", "", text, flags=re.I)
+    text = re.sub(r"\bfor pets\b", "", text, flags=re.I)
+    text = re.sub(r"\s+([,.;:!?])", r"\1", text)
+    text = re.sub(r"([,;:])\s*([,;:])", r"\1", text)
+    text = re.sub(r"\s{2,}", " ", text)
     return text.strip(" ,;:-")
 
 
