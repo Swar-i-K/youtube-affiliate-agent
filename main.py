@@ -83,7 +83,7 @@ def run(root: Path = ROOT, cfg: dict | None = None, only: str | None = None, out
         except (proj.ProjectError, RuntimeError, ValueError) as e:
             r.update(status="failed", detail=str(e))
         results.append(r)
-        print(f"{name}: {r['status']}" + (f" ({r.get('minutes')} min, {r.get('lines')} lines)" if r["status"] == "success" else f" - {r.get('detail', '')[:200]}"))
+        print(f"{name}: {r['status']}" + (f" ({r.get('minutes')} min, {r.get('lines')} lines)" if r["status"] == "success" else f" - {r.get('detail', '')}"))
 
     out_base.mkdir(parents=True, exist_ok=True)
     with open(out_base / "summary.csv", "w", newline="", encoding="utf-8") as f:
