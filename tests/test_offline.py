@@ -829,12 +829,20 @@ def test_shorts_does_not_require_or_match_fact_refs():
         seg("features", "FrostGuard Under Door Draft Stopper measures 36 inches and uses foam.", "spec", p=1),
         seg("features", "Its adhesive strip needs no tools for installation.", "claim", p=1),
     ]
+    # Even an inaccurate optional ref must never reject otherwise valid narration.
+    raw[0]["fact_refs"] = ["unrelated reference that is not in facts.yaml"]
     cleaned = shorts_gen.validate_segments(raw, p, ctx, cfg)
     cleaned = shorts_gen.normalize_single_shorts_segments(cleaned, p)
     assert all(not row["fix"] for row in cleaned)
     assert shorts_gen.shorts_issues(cleaned, p) == []
-    assert all(row["fact_refs"] == [] for row in cleaned)
+    assert cleaned[0]["fact_refs"] == ["unrelated reference that is not in facts.yaml"]
+    assert cleaned[1]["fact_refs"] == []
     assert shorts_gen.spoken_product_name(p.facts) == "FrostGuard Under Door Draft Stopper"
+    assert shorts_gen.spoken_product_name({
+        "brand": "Sunolga",
+        "short_name": "Sunolga Cat Draft Stopper",
+        "product_name": "Sunolga Door Draft Stopper Blocks Hot and Cold Air, 38 Inch",
+    }) == "Sunolga Cat Draft Stopper"
 
 def test_shorts_renderer_adds_missing_timing_config_safely():
     import render_shorts
