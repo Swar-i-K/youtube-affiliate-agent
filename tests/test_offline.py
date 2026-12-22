@@ -961,6 +961,28 @@ notes: |
     assert "do NOT force an exact keyword into spoken narration" in prompt
 
 
+def test_shorts_removes_only_unsupported_pet_keyword_and_keeps_valid_feature():
+    facts = {
+        "product_name": "Sunolga Door Draft Stopper Blocks Hot and Cold Air, 38 Inch, Gray Cat",
+        "brand": "Sunolga",
+        "short_name": "Sunolga Cat Draft Stopper",
+        "notes": "This is a household draft stopper with a cat design, not a pet-training or pet-containment product.",
+    }
+    original = "Sunolga Cat Draft Stopper blocks hot and cold air, a door draft stopper for pets."
+    cleaned = shorts_gen._strip_unsupported_pet_positioning(original, facts)
+    assert cleaned == "Sunolga Cat Draft Stopper blocks hot and cold air."
+    refs = ["Helps block hot and cold air under doors"]
+    assert shorts_gen.shorts_text_supported(cleaned, refs, facts)
+
+
+def test_shorts_does_not_strip_legitimate_cat_design_or_pet_lovers_audience():
+    facts = {
+        "notes": "This is a household draft stopper with a cat design, not a pet-training product.",
+    }
+    original = "The grey cat design may appeal to pet lovers."
+    assert shorts_gen._strip_unsupported_pet_positioning(original, facts) == original
+
+
 if __name__ == "__main__":
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
     failed = 0
