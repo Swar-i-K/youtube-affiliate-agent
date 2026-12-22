@@ -368,6 +368,34 @@ def shorts_text_supported(text: str, refs: list, facts: dict) -> bool:
     return spoken <= supported
 
 
+def normalize_single_shorts_segments(segs: list, project) -> list:
+    """Apply safe deterministic repairs that do not invent product claims.
+
+    The model can omit the spoken label or omit a fact_ref even when the line
+    is directly supported by one exact facts.yaml item. Add the canonical name
+    to the first product line and recover only individually matching evidence.
+    """
+    if project.kind != "single":
+        return segs
+    body = [s for s in segs if s["section"] in {"features", "in_use", "limits"}]
+    if not body:
+        return segs
+    name = str(project.facts.get("short_name") or project.facts.get("product_name") or "").strip()
+    if name and name.casefold() not in body[0]["text"].casefold():
+        body[0]["text"] = f"{name}. {body[0]['text']}"
+
+    evidence = evidence_items_for(project, "1")
+    for segment in body:
+        refs = list(dict.fromkeys(segment.get("fact_refs") or []))
+        # Recover an omitted citation only when this complete spoken line is
+        # independently supported by that exact evidence item.
+        for item in evidence:
+            if item not in refs and shorts_text_supported(segment["text"], [item], project.facts):
+                refs.append(item)
+        segment["fact_refs"] = refs[:5]
+    return segs
+
+
 def shorts_issues(segs: list, project) -> list:
     """Validate final Shorts narration after filtering: product coverage, facts.yaml spoken names and cited facts."""
     issues = []
@@ -754,6 +782,8 @@ def make_script(project, cfg: dict, style_text: str) -> dict:
     prompt = build_prompt(project, cfg, ctx, style_text, n_words, n_lines)
     raw = _ask(prompt, cfg)
     segs = validate_segments(raw.get("segments"), project, ctx, cfg)
+    if cfg.get("length") == "shorts" and project.kind == "single":
+        segs = normalize_single_shorts_segments(segs, project)
     title = rules.clean_text(str(raw.get("title", "")))
     intro = rules.clean_text(str(raw.get("description_intro", "")))
 
@@ -795,6 +825,8 @@ def make_script(project, cfg: dict, style_text: str) -> dict:
         try:
             repaired = _ask(repair, cfg, 0.2)
             repaired_segs = validate_segments(repaired.get("segments"), project, ctx, cfg)
+            if cfg.get("length") == "shorts" and project.kind == "single":
+                repaired_segs = normalize_single_shorts_segments(repaired_segs, project)
             if repaired_segs and validation_score(repaired_segs) < validation_score(segs):
                 raw, segs = repaired, repaired_segs
                 title = rules.clean_text(str(raw.get("title", ""))) or title
