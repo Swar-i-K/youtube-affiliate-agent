@@ -283,18 +283,27 @@ def shorts_attributed(text: str, facts: dict) -> bool:
 def shorts_text_supported(text: str, refs: list, facts: dict) -> bool:
     """Check a spoken line against the combined cited facts, allowing natural paraphrase."""
     clean = text
-    for key in ("product_name", "brand", "short_name", "category"):
-        name = str(facts.get(key) or "").strip()
-        if name:
-            clean = re.sub(re.escape(name), " ", clean, flags=re.I)
+    # Remove the longest product labels first. Removing the brand before the
+    # short name can leave fragments such as "Cat Draft Stopper" in narration.
+    labels = {
+        str(facts.get(key) or "").strip()
+        for key in ("product_name", "short_name", "brand", "category")
+        if str(facts.get(key) or "").strip()
+    }
+    for name in sorted(labels, key=len, reverse=True):
+        clean = re.sub(re.escape(name), " ", clean, flags=re.I)
+
+    # Normalize compact catalog wording into the equivalent spoken phrase.
+    clean = re.sub(r"\\btool[- ]free\\b", "no tools needed", clean, flags=re.I)
 
     # Attribution is a sourcing cue, not a product feature. Remove it before
     # evidence matching so "the brand says..." and "according to the listing"
     # do not make an otherwise exact paraphrase fail.
     clean = re.sub(
-        r"\b(?:the )?brand\s+(?:says|states|claims|describes|reports|recommends)\b|"
-        r"\baccording to (?:the )?(?:product )?listing\b|"
-        r"\b(?:the )?listing(?:'s|’s)?(?:\s+(?:says|states|claims|describes))?\b",
+        r"\\b(?:the )?brand\\s+(?:says|states|claims|describes|reports|recommends)\\b|"
+        r"\\baccording to (?:the )?(?:product )?listing\\b|"
+        r"\\b(?:the )?listing(?:'s|’s)?(?:\\s+(?:says|states|claims|describes))?\\b|"
+        r"\\b(?:says|states|claims|describes|reports|recommends)\\b",
         " ",
         clean,
         flags=re.I,
@@ -323,7 +332,7 @@ def shorts_text_supported(text: str, refs: list, facts: dict) -> bool:
         "covers": "cover", "covering": "cover",
         # Product-category and placement paraphrases used in ordinary speech.
         "snake": "stop", "inche": "inch", "fit": "place", "fitting": "place", "placement": "place",
-        "bottom": "under", "beneath": "under",
+        "bottom": "under", "beneath": "under", "stay": "keep", "put": "place",
     }
     narration_only = {
         "a", "an", "the", "and", "or", "but", "for", "to", "of", "in", "on",
@@ -354,6 +363,8 @@ def shorts_text_supported(text: str, refs: list, facts: dict) -> bool:
     supported = set()
     for fact in refs:
         supported.update(tokens(str(fact)))
+    # The product category is a verified structured fact in facts.yaml.
+    supported.update(tokens(str(facts.get("category") or "")))
     return spoken <= supported
 
 
