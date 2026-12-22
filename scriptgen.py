@@ -400,6 +400,28 @@ def shorts_issues(segs: list, project) -> list:
     return issues
 
 
+def _strip_unsupported_pet_positioning(text: str, facts: dict) -> str:
+    """Remove only pet-suitability wording when the source explicitly says this is not a pet product."""
+    notes = str(facts.get("notes") or "").lower()
+    if "not a pet-training" not in notes and "not a pet" not in notes:
+        return text
+    # Keep the actual product feature/narration around the SEO phrase. The cat
+    # design remains a valid decorative feature; only the unsupported claim
+    # that the stopper is FOR pets (or cats/dogs) is removed.
+    text = re.sub(
+        r"\\s*,?\\s*(?:a\\s+)?door draft stopper for (?:pets|cats and dogs)\\b",
+        "",
+        text,
+        flags=re.I,
+    )
+    text = re.sub(r"\\bdoor draft stopper for (?:pets|cats and dogs)\\b", "", text, flags=re.I)
+    text = re.sub(r"\\bfor pets\\b", "", text, flags=re.I)
+    text = re.sub(r"\\s+([,.;:!?])", r"\\1", text)
+    text = re.sub(r"([,;:])\\s*([,;:])", r"\\1", text)
+    text = re.sub(r"\\s{2,}", " ", text)
+    return text.strip(" ,;:-")
+
+
 def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
     """Clean every line and attach x["fix"] (must be repaired or dropped) and x["warn"] (shown to the creator)."""
     order = {x: i for i, x in enumerate(section_list(project))}
@@ -410,6 +432,17 @@ def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
             continue
         section = str(s.get("section", "")).strip().lower()
         text = rules.clean_text(str(s.get("text", "")))
+        if cfg.get("length") == "shorts":
+            facts_for_pet_guard = project.facts if project.kind == "single" else {}
+            if project.kind == "compare":
+                raw_product = str(s.get("product", "")).strip()
+                if raw_product.isdigit() and 1 <= int(raw_product) <= len(project.products):
+                    facts_for_pet_guard = project.products[int(raw_product) - 1].facts
+                else:
+                    match = re.fullmatch(r"product_(\\d+)", section)
+                    if match and 1 <= int(match.group(1)) <= len(project.products):
+                        facts_for_pet_guard = project.products[int(match.group(1)) - 1].facts
+            text = _strip_unsupported_pet_positioning(text, facts_for_pet_guard)
         # Single-product Shorts use one canonical narration section. Models sometimes
         # label fact-backed product lines "overview" or "who_for"; normalize those
         # valid labels instead of silently deleting the product narration at cleanup.
