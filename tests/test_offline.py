@@ -818,32 +818,23 @@ def test_compare_script_md_is_read_by_the_real_video_agent():
 
 
 
-def test_shorts_support_combines_multiple_facts_and_allows_natural_paraphrase():
-    facts = {
-        "product_name": "MARWOOD Under Door Draft Stopper",
-        "brand": "MARWOOD",
-        "short_name": "MARWOOD",
-    }
-    refs = [
-        "Grey dog design",
-        "Seals gaps under doors to help block drafts",
+
+def test_shorts_does_not_require_or_match_fact_refs():
+    root = make_repo(with_compare=False)
+    p = proj.load_project(root, "B0TEST0001")
+    cfg = main.load_config(root / "config.yaml")
+    cfg["length"] = "shorts"
+    ctx = shorts_gen.build_context(p)
+    raw = [
+        seg("features", "FrostGuard Under Door Draft Stopper measures 36 inches and uses foam.", "spec", p=1),
+        seg("features", "Its adhesive strip needs no tools for installation.", "claim", p=1),
     ]
-    assert shorts_gen.shorts_text_supported(
-        "MARWOOD under door draft stopper adds a cute grey dog while sealing the gap.",
-        refs,
-        facts,
-    )
-
-
-def test_shorts_support_still_rejects_unsubstantiated_product_claims():
-    facts = {"product_name": "MARWOOD Under Door Draft Stopper", "short_name": "MARWOOD"}
-    refs = ["Grey dog design", "Seals gaps under doors"]
-    assert not shorts_gen.shorts_text_supported(
-        "MARWOOD has a waterproof antibacterial coating.",
-        refs,
-        facts,
-    )
-
+    cleaned = shorts_gen.validate_segments(raw, p, ctx, cfg)
+    cleaned = shorts_gen.normalize_single_shorts_segments(cleaned, p)
+    assert all(not row["fix"] for row in cleaned)
+    assert shorts_gen.shorts_issues(cleaned, p) == []
+    assert all(row["fact_refs"] == [] for row in cleaned)
+    assert shorts_gen.spoken_product_name(p.facts) == "FrostGuard Under Door Draft Stopper"
 
 def test_shorts_renderer_adds_missing_timing_config_safely():
     import render_shorts
@@ -879,72 +870,6 @@ def test_shorts_cta_is_removed_before_product_evidence_validation():
     assert not any("manufacturer claims must be attributed" in issue for issue in cleaned[0]["fix"])
 
 
-def test_shorts_accepts_natural_paraphrase_but_rejects_new_claims():
-    facts = {"product_name": "Sunolga Cat Draft Stopper", "brand": "Sunolga", "short_name": "Sunolga"}
-    refs = [
-        "Weighted construction keeps the stopper in place",
-        "High-density cotton and sand weighting",
-        "Helps block hot and cold air under doors",
-        "Grey cat pattern",
-    ]
-    assert shorts_gen.shorts_text_supported(
-        "Sunolga Cat Draft Stopper uses a weighted build to stay put and helps block warm and cold air under doors.",
-        refs, facts,
-    )
-    assert not shorts_gen.shorts_text_supported(
-        "Sunolga Cat Draft Stopper is waterproof and fireproof.",
-        refs, facts,
-    )
-
-
-def test_shorts_attribution_and_cta_regexes_handle_natural_wording():
-    facts = {
-        "product_name": "FrostGuard Under Door Draft Stopper 36 Inch",
-        "brand": "FrostGuard",
-        "short_name": "FrostGuard",
-    }
-    assert shorts_gen.shorts_text_supported(
-        "FrostGuard: the brand says its foam core fits gaps up to 2 inches.",
-        ["Foam core fits gaps up to 2 inches"],
-        facts,
-    )
-    assert shorts_gen.shorts_text_supported(
-        "The listing says its adhesive strip needs no tools for installation.",
-        ["Adhesive strip, no tools needed"],
-        facts,
-    )
-
-
-def test_shorts_accepts_natural_door_snake_and_compatible_fit_wording():
-    facts = {
-        "product_name": "Sunolga Door Draft Stopper Blocks Hot and Cold Air, 38 Inch, Gray Cat",
-        "brand": "Sunolga",
-        "short_name": "Sunolga Cat Draft Stopper",
-    }
-    refs = [
-        "Length: 38 inches",
-        "The product is a weighted fabric door snake, not a foam-only under-door seal or a permanently installed door sweep",
-        "Intended placement: Along the bottom of compatible doors",
-    ]
-    narration = "Sunolga Cat Draft Stopper, a 38-inch weighted door snake, fits under compatible doors."
-    assert shorts_gen.shorts_text_supported(narration, refs, facts)
-
-
-def test_shorts_accepts_pet_positioning_when_product_facts_identify_pet_use():
-    facts = {
-        "product_name": "Sunolga Cat Draft Stopper",
-        "brand": "Sunolga",
-        "short_name": "Sunolga",
-        "category": "weighted under door draft stopper",
-    }
-    refs = ["Pet-friendly home decor", "Helps block hot and cold air under doors"]
-    assert shorts_gen.shorts_text_supported(
-        "Sunolga is a door draft stopper for pets that blocks hot and cold air under doors.",
-        refs,
-        facts,
-    )
-
-
 def test_shorts_keywords_do_not_force_unsupported_phrases_into_narration():
     ctx = {"usable": ["door draft stopper for pets"], "unusable": []}
     segs = [{"id": "1", "text": "Sunolga Cat Draft Stopper blocks hot and cold air."}]
@@ -976,34 +901,6 @@ notes: |
     assert "No fact_refs are required" in prompt
     assert "manufacturer claims directly from facts.yaml" in prompt
     assert "do NOT force an exact keyword into spoken narration" in prompt
-
-
-def test_shorts_preserves_pet_positioning_and_valid_features():
-    facts = {
-        "product_name": "Sunolga Door Draft Stopper Blocks Hot and Cold Air, 38 Inch, Gray Cat",
-        "brand": "Sunolga",
-        "short_name": "Sunolga Cat Draft Stopper",
-        "category": "weighted under door draft stopper",
-    }
-    narration = "Sunolga Cat Draft Stopper is a door draft stopper for pets that blocks hot and cold air."
-    refs = ["Pet-friendly home decor", "Helps block hot and cold air under doors"]
-    assert shorts_gen.shorts_text_supported(narration, refs, facts)
-
-
-if __name__ == "__main__":
-    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
-    failed = 0
-    for name, fn in tests:
-        try:
-            fn()
-            print(f"PASS  {name}")
-        except Exception as e:  # noqa: BLE001
-            failed += 1
-            import traceback
-            print(f"FAIL  {name}: {e!r}")
-            traceback.print_exc()
-    print(f"\\n{len(tests) - failed}/{len(tests)} passed")
-    sys.exit(1 if failed else 0)
 
 
 def test_single_shorts_repairs_missing_spoken_name_without_fact_ref_gate():
