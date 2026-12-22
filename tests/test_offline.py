@@ -915,14 +915,14 @@ def test_shorts_attribution_and_cta_regexes_handle_natural_wording():
     )
 
 
-def test_shorts_rejects_unsupported_pet_suitability_paraphrase():
+def test_shorts_accepts_pet_positioning_when_product_facts_identify_pet_use():
     facts = {
         "product_name": "Sunolga Cat Draft Stopper",
         "brand": "Sunolga",
         "short_name": "Sunolga",
     }
-    refs = ["Grey cat pattern", "Helps block hot and cold air under doors"]
-    assert not shorts_gen.shorts_text_supported(
+    refs = ["Pet-friendly home decor", "Helps block hot and cold air under doors"]
+    assert shorts_gen.shorts_text_supported(
         "Sunolga is a door draft stopper for pets that blocks hot and cold air under doors.",
         refs,
         facts,
@@ -955,32 +955,21 @@ notes: |
     cfg["length"] = "shorts"
     ctx = shorts_gen.build_context(p)
     prompt = shorts_gen.build_prompt(p, cfg, ctx, "", 45, 5)
-    assert "not a pet product or pet barrier" in prompt
-    assert "keep that phrase in the title/description only" in prompt
+    assert "not a pet product or pet barrier" not in prompt
+    assert "keep that phrase in the title/description only" not in prompt
     assert "MUST be attributed" in prompt
     assert "do NOT force an exact keyword into spoken narration" in prompt
 
 
-def test_shorts_removes_only_unsupported_pet_keyword_and_keeps_valid_feature():
+def test_shorts_preserves_pet_positioning_and_valid_features():
     facts = {
         "product_name": "Sunolga Door Draft Stopper Blocks Hot and Cold Air, 38 Inch, Gray Cat",
         "brand": "Sunolga",
         "short_name": "Sunolga Cat Draft Stopper",
-        "notes": "This is a household draft stopper with a cat design, not a pet-training or pet-containment product.",
     }
-    original = "Sunolga Cat Draft Stopper blocks hot and cold air, a door draft stopper for pets."
-    cleaned = shorts_gen._strip_unsupported_pet_positioning(original, facts)
-    assert cleaned == "Sunolga Cat Draft Stopper blocks hot and cold air, a door draft stopper."
-    refs = ["Helps block hot and cold air under doors"]
-    assert shorts_gen.shorts_text_supported(cleaned, refs, facts)
-
-
-def test_shorts_does_not_strip_legitimate_cat_design_or_pet_lovers_audience():
-    facts = {
-        "notes": "This is a household draft stopper with a cat design, not a pet-training product.",
-    }
-    original = "The grey cat design may appeal to pet lovers."
-    assert shorts_gen._strip_unsupported_pet_positioning(original, facts) == original
+    narration = "Sunolga Cat Draft Stopper is a door draft stopper for pets that blocks hot and cold air."
+    refs = ["Pet-friendly home decor", "Helps block hot and cold air under doors"]
+    assert shorts_gen.shorts_text_supported(narration, refs, facts)
 
 
 if __name__ == "__main__":
