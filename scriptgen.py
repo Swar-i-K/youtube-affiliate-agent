@@ -135,8 +135,7 @@ def build_prompt(project, cfg: dict, ctx: dict, style_text: str, n_words: int, n
                      + '\n- "product" is "1", "2" or "3" for a line about ONE product (its own product_N section always uses that number) and "all" otherwise.')
     if cfg.get("length") == "shorts" and project.kind == "single":
         spoken_name = spoken_product_name(project.facts)
-        spoken_name = str(project.facts.get("short_name") or project.facts.get("product_name") or "").strip()
-        sections = (f"Shorts structure: start immediately with this product name from facts.yaml in the first spoken line: {spoken_name!r}. Use short_name when present; otherwise use product_name. Do NOT expand it to or require the longer full product_name. No hook, intro, context, recap or sign-off. Write 2–5 concise product-feature lines, each with practical benefits or buying reasons. Use only this product's facts. "
+        sections = (f"Shorts structure: start immediately with this spoken product name (brand + core product reference) from facts.yaml: {spoken_name!r}. Anything else in the longer listing title is a feature or specification, not part of the spoken product name. No hook, intro, context, recap or sign-off. Write 2–5 concise product-feature lines, each with practical benefits or buying reasons. Use only this product's facts. "
                     "IMPORTANT JSON SECTION RULE: put EVERY spoken product-narration segment in section='features'. Do not use overview, hook, context, who_for, who_skip or verdict for product narration. "
                     "Use features, pros, specs and manufacturer claims directly from facts.yaml as the final source. No fact_refs are required; do not invent facts beyond facts.yaml. "
                     "Do not turn an intended design into a guaranteed result; avoid unsupported phrases such as 'fits most doors' or 'stays in place even when the door moves'. Explain fit limits only from the facts. "
@@ -195,7 +194,7 @@ Return ONE JSON object and nothing else:
  "tags": ["<8-12 relevant tags>"],
  "hashtags": ["<3-5 hashtags like #drafts, no spaces>"],
  "segments": [
-  {{"id": 1, "section": "<section name>", {seg_product}"text": "<narration>", "fact_refs": ["<exact fact item copied from this product FACTS>"], "visual": "<what viewers should see>", "onscreen": "", "asset_ids": [], "source": "claim|spec|handson|general", "keywords": ["<keywords used in this line>"], "priority": 1}}
+  {{"id": 1, "section": "<section name>", {seg_product}"text": "<narration>", "fact_refs": [], "visual": "<what viewers should see>", "onscreen": "", "asset_ids": [], "source": "claim|spec|handson|general", "keywords": ["<keywords used in this line>"], "priority": 1}}
  ],
  {schema_extra}
  "recommendation": "{rec_hint}"
@@ -204,7 +203,7 @@ priority: 1 = essential, 2 = useful, 3 = nice to have (cut first if the video ru
 
 HARD RULES
 - Product facts come ONLY from FACTS. Never invent or infer specs, materials, numbers, features, compatibility, durability or results. If a detail is not in FACTS, do not state it.
-- manufacturer_claims are the brand's words: attribute them lightly and naturally ("the brand says", "it's designed to", "according to the listing"). Never present them as your own findings.
+- manufacturer_claims are accepted product information from facts.yaml. In Shorts, use them directly without mandatory attribution. In longer videos, attribute them lightly and naturally ("the brand says", "it's designed to", "according to the listing").
 - First person ("I", "in my use") ONLY when supported by hands_on_notes. Never "we" or "our": you are not the brand. Without hands_on_notes stay neutral ("if you're someone who...").
 - General guidance about the problem or the product category is allowed (source "general") but must not assert anything about THIS product.
 - NEVER mention prices, price level (cheap, affordable, budget), saving money, discounts, deals, coupons, star ratings, review counts, what customers or reviewers say, best seller, Amazon's Choice, other retailers, health claims, or guarantees.
@@ -289,8 +288,8 @@ def spoken_product_name(facts: dict) -> str:
     core = product_name
     if brand and core.casefold().startswith(brand.casefold()):
         core = core[len(brand):].strip(" -,:")
-    core = re.split(r"[,;]|\\b(?:blocks?|helps?|keeps?|features?|includes?|with)\\b", core, maxsplit=1, flags=re.I)[0]
-    core = re.sub(r"\\b\\d+(?:[.]\\d+)?\\s*(?:inches?|inch|in|cm|mm|feet|ft|oz|pounds?|lb)\\b.*$", "", core, flags=re.I).strip(" -,:")
+    core = re.split(r"[,;]|\b(?:blocks?|helps?|keeps?|features?|includes?|with)\b", core, maxsplit=1, flags=re.I)[0]
+    core = re.sub(r"\b\d+(?:[.]\d+)?\s*(?:inches?|inch|in|cm|mm|feet|ft|oz|pounds?|lb)\b.*$", "", core, flags=re.I).strip(" -,:")
     return f"{brand} {core}".strip() if brand and core else (short_name or product_name)
 
 
@@ -475,13 +474,8 @@ def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
         fact_refs = []
         if cfg.get("length") == "shorts":
             raw_refs = s.get("fact_refs") if isinstance(s.get("fact_refs"), list) else []
-            evidence = evidence_items_for(project, prod)
-            for raw_ref in raw_refs:
-                ref = rules.clean_text(str(raw_ref))
-                exact = next((item for item in evidence if item.casefold() == ref.casefold()), None)
-                if exact and exact not in fact_refs:
-                    fact_refs.append(exact)
-            # fact_refs are optional metadata and never gate narration.
+            fact_refs = [rules.clean_text(str(x)) for x in raw_refs if str(x).strip()][:5]
+            # Optional metadata only; never validate against references.
         # The model's generic source label is not proof that a fact is a
         # manufacturer marketing claim. In Shorts, attribution is required only
         # when a cited item actually comes from manufacturer_claims (checked below).
