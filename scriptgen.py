@@ -268,16 +268,6 @@ def evidence_items_for(project, product: str = "all") -> list:
     return [rules.clean_text(str(item)) for key in keys for item in (facts.get(key) or []) if str(item).strip()]
 
 
-def shorts_attributed(text: str, facts: dict) -> bool:
-    if rules.ATTRIBUTION.search(text):
-        return True
-    brand = str(facts.get("brand") or "").strip()
-    patterns = [r"\b(?:the )?brand\s+(?:says|states|recommends|describes|claims|reports|offers|warrants|advises)\b", r"\blisting(?:'s|’s)\b"]
-    if brand:
-        patterns.append(r"\b" + re.escape(brand) + r"\s+(?:says|states|recommends|describes|claims|reports|offers|warrants|advises)\b")
-    return any(re.search(pattern, text, re.I) for pattern in patterns)
-
-
 def spoken_product_name(facts: dict) -> str:
     """Return brand + core product reference; descriptive suffixes are features."""
     brand = str(facts.get("brand") or "").strip()
@@ -291,94 +281,6 @@ def spoken_product_name(facts: dict) -> str:
     core = re.split(r"[,;]|\b(?:blocks?|helps?|keeps?|features?|includes?|with)\b", core, maxsplit=1, flags=re.I)[0]
     core = re.sub(r"\b\d+(?:[.]\d+)?\s*(?:inches?|inch|in|cm|mm|feet|ft|oz|pounds?|lb)\b.*$", "", core, flags=re.I).strip(" -,:")
     return f"{brand} {core}".strip() if brand and core else (short_name or product_name)
-
-
-def shorts_text_supported(text: str, refs: list, facts: dict) -> bool:
-    """Check a spoken line against the combined cited facts, allowing natural paraphrase."""
-    clean = text
-    # Remove the longest product labels first. Removing the brand before the
-    # short name can leave fragments such as "Cat Draft Stopper" in narration.
-    labels = {
-        str(facts.get(key) or "").strip()
-        for key in ("product_name", "short_name", "brand", "category")
-        if str(facts.get(key) or "").strip()
-    }
-    for name in sorted(labels, key=len, reverse=True):
-        clean = re.sub(re.escape(name), " ", clean, flags=re.I)
-
-    # Normalize compact catalog wording into the equivalent spoken phrase.
-    clean = re.sub(r"\btool[- ]free\b", "no tools needed", clean, flags=re.I)
-
-    # Attribution is a sourcing cue, not a product feature. Remove it before
-    # evidence matching so "the brand says..." and "according to the listing"
-    # do not make an otherwise exact paraphrase fail.
-    clean = re.sub(
-        r"\b(?:the )?brand\s+(?:says|states|claims|describes|reports|recommends)\b|"
-        r"\baccording to (?:the )?(?:product )?listing\b|"
-        r"\b(?:the )?listing(?:'s|’s)?(?:\s+(?:says|states|claims|describes))?\b|"
-        r"\b(?:says|states|claims|describes|reports|recommends)\b",
-        " ",
-        clean,
-        flags=re.I,
-    )
-
-    # Evaluate all cited facts together. A single spoken sentence can describe
-    # multiple independently verified features (for example, the design AND
-    # the draft-blocking function); requiring one fact to cover the whole line
-    # incorrectly rejects that natural construction.
-    # Natural spoken wording often differs from catalog phrasing. Normalize
-    # common, meaning-preserving product-language variants, while retaining a
-    # strict requirement that every content term map to cited evidence.
-    aliases = {
-        "blocks": "block", "blocking": "block", "prevents": "block", "prevent": "block",
-        "keeps": "keep", "stays": "stay", "stopping": "stop", "stops": "stop",
-        "seals": "seal", "sealing": "seal", "closes": "close",
-        "gaps": "gap", "doors": "door", "bugs": "insects", "bug": "insect",
-        "warm": "hot", "cool": "cold", "grey": "gray", "weighted": "weight",
-        "weighting": "weight", "construction": "build", "designed": "design",
-        "fits": "fit", "fitting": "fit", "adds": "add", "added": "add",
-        "helps": "help", "helping": "help", "underneath": "under",
-        "stopper": "stop", "drafts": "draft",
-        "says": "say", "states": "state", "claims": "claim",
-        "needs": "need", "needed": "need", "needing": "need",
-        "installation": "need", "installing": "need",
-        "covers": "cover", "covering": "cover",
-        # Product-category and placement paraphrases used in ordinary speech.
-        "snake": "stop", "inche": "inch", "fit": "place", "fitting": "place", "placement": "place",
-        "bottom": "under", "beneath": "under", "stay": "keep", "put": "place",
-    }
-    narration_only = {
-        "a", "an", "the", "and", "or", "but", "for", "to", "of", "in", "on",
-        "at", "by", "with", "from", "as", "it", "its", "this", "that", "these",
-        "those", "is", "are", "was", "were", "be", "been", "being", "has", "have",
-        "had", "can", "may", "will", "would", "could", "should", "their", "your",
-        "you", "who", "if", "while", "like", "also", "just", "really", "very",
-        "practical", "cute", "adds", "add", "use", "uses", "look", "looks", "feature", "features",
-        "include", "includes", "come", "comes", "acting", "giving", "give",
-    }
-    def tokens(value):
-        result = set()
-        for word in rules.words(value):
-            if word.endswith("ing") and len(word) > 5:
-                word = word[:-3]
-                if len(word) > 2 and word[-1] == word[-2]:
-                    word = word[:-1]
-            elif word.endswith("ed") and len(word) > 4:
-                word = word[:-2]
-            elif word.endswith("s") and len(word) > 4:
-                word = word[:-1]
-            result.add(aliases.get(word, word))
-        return result - narration_only
-
-    spoken = tokens(clean)
-    if not spoken:
-        return False
-    supported = set()
-    for fact in refs:
-        supported.update(tokens(str(fact)))
-    # The product category is a verified structured fact in facts.yaml.
-    supported.update(tokens(str(facts.get("category") or "")))
-    return spoken <= supported
 
 
 def normalize_single_shorts_segments(segs: list, project) -> list:
@@ -476,9 +378,6 @@ def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
             raw_refs = s.get("fact_refs") if isinstance(s.get("fact_refs"), list) else []
             fact_refs = [rules.clean_text(str(x)) for x in raw_refs if str(x).strip()][:5]
             # Optional metadata only; never validate against references.
-        # The model's generic source label is not proof that a fact is a
-        # manufacturer marketing claim. In Shorts, attribution is required only
-        # when a cited item actually comes from manufacturer_claims (checked below).
         if source == "claim" and cfg.get("length") != "shorts" and not rules.ATTRIBUTION.search(text):
             warn.append("brand claim without attribution (the brand says / designed to)")
         if cfg.get("length") == "shorts":
