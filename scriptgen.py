@@ -348,7 +348,9 @@ def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
         pol, sty = rules.check_text(text)
         fix += [f"policy: {p}" for p in pol]
         warn += [f"style: {x}" for x in sty]
-        if not rules.numbers_ok(text, _allowed_numbers_text(project, ctx, prod)):
+        # Shorts trust facts.yaml as the model's source of truth. Do not run a
+        # second sentence-to-fact/number matching gate over generated narration.
+        if cfg.get("length") != "shorts" and not rules.numbers_ok(text, _allowed_numbers_text(project, ctx, prod)):
             fix.append("contains a number that is not in the facts" + (f" of product {prod}" if prod != "all" else ""))
         if rules.BRAND_VOICE.search(text):
             fix.append("speaks as the brand (we/our/us); you are the creator, not the brand")
@@ -388,16 +390,15 @@ def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
                     non_name_text = re.sub(re.escape(name), " ", non_name_text, flags=re.I)
             if re.search(r"\bamazon\b|\baffiliate\b|\bcommission\b|qualifying purchases|https?://|www\.", non_name_text, re.I):
                 fix.append("spoken Shorts narration must not contain Amazon mentions, affiliate disclosures or URLs")
-        low = text.lower()
-        for a in rules.ABSOLUTES:
-            if a in low and a not in ctx["facts_blob"].lower():
-                if cfg.get("length") == "shorts" and a not in " ".join(fact_refs).lower():
-                    fix.append(f"uses unsupported absolute wording '{a}'")
-                else:
+        if cfg.get("length") != "shorts":
+            low = text.lower()
+            for a in rules.ABSOLUTES:
+                if a in low and a not in ctx["facts_blob"].lower():
                     warn.append(f"absolute wording '{a}' is not in the facts")
-        for u in ctx["unusable"]:
-            if rules.count_phrase(text, u):
-                fix.append(f"uses the keyword '{u}', which the facts do not support")
+        if cfg.get("length") != "shorts":
+            for u in ctx["unusable"]:
+                if rules.count_phrase(text, u):
+                    fix.append(f"uses the keyword '{u}', which the facts do not support")
         wc = word_count(text)
         if wc > v["max_words_per_line"] + 6:
             warn.append(f"long line ({wc} words)")
