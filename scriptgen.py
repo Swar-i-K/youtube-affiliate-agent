@@ -401,25 +401,18 @@ def shorts_issues(segs: list, project) -> list:
 
 
 def _strip_unsupported_pet_positioning(text: str, facts: dict) -> str:
-    """Remove only pet-suitability wording when the source explicitly says this is not a pet product."""
+    """Remove only unsupported pet-suitability wording; retain the product category and every feature."""
     notes = str(facts.get("notes") or "").lower()
     if "not a pet-training" not in notes and "not a pet" not in notes:
         return text
-    # Keep the actual product feature/narration around the SEO phrase. The cat
-    # design remains a valid decorative feature; only the unsupported claim
-    # that the stopper is FOR pets (or cats/dogs) is removed.
-    text = re.sub(
-        r"\s*,?\s*(?:a\s+)?door draft stopper for (?:pets|cats and dogs)\b",
-        "",
-        text,
-        flags=re.I,
-    )
-    text = re.sub(r"\bdoor draft stopper for (?:pets|cats and dogs)\b", "", text, flags=re.I)
-    text = re.sub(r"\bfor pets\b", "", text, flags=re.I)
-    text = re.sub(r"\s+([,.;:!?])", r"\1", text)
-    text = re.sub(r"([,;:])\s*([,;:])", r"\1", text)
-    text = re.sub(r"\s{2,}", " ", text)
-    return text.strip(" ,;:-")
+    # Keep the true product category ("door draft stopper") and all nearby
+    # feature wording. Only remove the unsupported suitability qualifier.
+    text = re.sub(r"\\bfor (?:pets|cats and dogs)\\b", "", text, flags=re.I)
+    text = re.sub(r"\\s+([,.;:!?])", r"\\1", text)
+    text = re.sub(r"([,;:])\\s*([,;:])", r"\\1", text)
+    text = re.sub(r"\\s{2,}", " ", text)
+    return text.strip()
+
 
 
 def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
