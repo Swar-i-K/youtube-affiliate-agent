@@ -899,6 +899,16 @@ use_cases: [air purifier for home, air purifier for dust, air purifier for bedro
     assert shorts_gen.shorts_issues(cleaned, p) == []
 
 
+def test_shorts_renderer_skips_remote_vision_provider_calls():
+    import render_shorts
+
+    args = render_shorts._build_render_args("B01728NLRG", "two", "edge_male")
+    assert args.no_vision is True
+    assert args.reselect is False
+    assert args.all_assets is False
+    assert args.cmd == "render"
+
+
 def test_shorts_renderer_maps_shorts_timing_to_video_agent_fields():
     import render_shorts
 
