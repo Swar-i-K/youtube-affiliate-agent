@@ -19,7 +19,7 @@ from pathlib import Path
 
 import yaml
 
-ASIN_RE = re.compile(r"^[A-Z0-9][A-Z0-9_-]{2,39}$")
+ASIN_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{2,39}$")
 AMAZON_LINK_RE = re.compile(r"^https://((www\.)?amazon\.[a-z.]{2,6}/|link\.amazon/|amzn\.(to|eu|asia)/|a\.co/)", re.I)
 IMG_EXT = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
 VID_EXT = {".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi"}
