@@ -933,26 +933,30 @@ def test_shorts_renderer_maps_shorts_timing_to_video_agent_fields():
 
 
 def test_coway_short_render_estimate_matches_generation_estimate():
+    import yaml
+    from pathlib import Path
     import render_shorts
 
+    shorts_config = yaml.safe_load((Path(__file__).resolve().parents[1] / "config.yaml").read_text(encoding="utf-8"))
+    timing = shorts_config["timing"]
+    assert timing["wpm"] == 155
+    assert timing["lead_in"] == 0.20
+    assert timing["tail"] == 2.00
+    assert timing["pause_sentence"] == 0.12
+    assert timing["pause_section"] == 0.04
+
+    # Exact narration from the Coway Airmega Mighty generated in run #45.
     texts = [
-        "Coway Airmega Mighty filters dust, pollen, pet dander and odors with four stages.",
-        "True HEPA catches 99.97 % of particles down to 0.3 microns; pre-filter is washable.",
-        "Auto mode auto-adjusts fan speed, Eco mode backs off when air is clean.",
-        "Covers 361 sq ft at 4.8 changes per hour, 874 sq ft at 2, noise 24-53 dB.",
+        "Coway Airmega Mighty air purifier has a washable pre-filter for big dust and pet hair.",
+        "The True HEPA filter captures 99.97 percent of particles down to 0.3 microns.",
+        "A deodorization filter and optional ionizer reduce odors.",
+        "Auto mode reads air; Eco mode quiets this air purifier to 24 dB while cleaning 361 sq ft at 4.8 changes per hour.",
         "The link is in the comments.",
     ]
     generated_segments = [
         {"section": "features" if i < 4 else "verdict", "text": text}
         for i, text in enumerate(texts)
     ]
-    timing = {
-        "wpm": 155,
-        "lead_in": 0.20,
-        "tail": 2.00,
-        "pause_sentence": 0.12,
-        "pause_section": 0.04,
-    }
     generated_cfg = {"length": "shorts", "timing": timing}
     generated_estimate = shorts_gen.estimate_minutes(generated_segments, generated_cfg)
 
@@ -976,7 +980,7 @@ def test_coway_short_render_estimate_matches_generation_estimate():
     ) / 60.0
 
     assert abs(renderer_estimate - generated_estimate) < 1e-9
-    assert renderer_estimate < renderer_cfg["length"]["max_minutes"]
+    assert renderer_estimate * 60 < 30
 
 
 if __name__ == "__main__":
