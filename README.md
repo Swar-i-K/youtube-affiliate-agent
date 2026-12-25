@@ -8,7 +8,7 @@ This repository owns Shorts script generation and orchestration. Product facts c
 2. The workflow checks out both source repositories, resolves the selected project, and fetches only that project's required Git LFS media.
 3. It copies the selected project and its referenced product folders into the Shorts workspace and the temporary video-agent render workspace.
 4. `scriptgen.py` creates the Shorts narration using only the supplied product facts.
-5. Deterministic checks validate product names, exact fact references, product coverage, product order, the single final CTA, and the 30-second maximum.
+5. The existing Shorts generation rules handle the script format, product coverage/order, the single final CTA, and the 30-second maximum. Choosing a source repository only stages the selected project files; it does not add a separate source-specific facts validator.
 6. `render_shorts.py` hands the approved script to the connected video-agent renderer through its Python package. The adapter uses an in-memory configuration and suppresses the renderer's stock outro, end card, and ranked-list product-links recap. Brief per-product callout panels remain; duplicate rank chips and the final link-promo recap are suppressed, and the panel disappears when the footage begins. It does not edit or push files to `amazon-video-agent`.
 7. The workflow uploads the script, vertical MP4, thumbnail, captions, description, and a pinned comment containing the actual product URLs.
 
@@ -18,7 +18,7 @@ This repository owns Shorts script generation and orchestration. Product facts c
 - **Maximum duration:** 30 seconds for single-product, comparison, and ranked-list Shorts.
 - **Single product:** 2–5 distinct, useful, fact-backed product points; exact full product name in the first spoken line.
 - **Comparison/list:** every product appears exactly once, in the supplied order, with its exact full product name and 2–5 distinct fact-backed points.
-- **Evidence:** each narration segment cites exact fact items from that product's `facts.yaml`. Unsupported lines, missing product coverage, and missing facts cause the script to fail rather than export an incomplete Short.
+- **Evidence:** `facts.yaml` is the product-information source. `fact_refs` may appear as optional metadata; they are not a required gate for narration.
 - **CTA:** exactly one final spoken CTA: “The link is in the comments.” for one product; “The links are in the comments.” for multiple products.
 - No subscribe/like/share/follow requests, thank-you messages, generic intros, recaps, filler, spoken affiliate disclosures, Amazon mentions, or extra spoken outro.
 - No affiliate disclosure, URL, Amazon Associates callout, or promotional end card inside the video. Captions remain burned in.
@@ -35,7 +35,7 @@ The source of truth is each selected product's `facts.yaml` in the chosen reposi
 - Supplied hands-on notes, pros, cons and not-for details.
 - Optional use cases.
 
-Brand claims remain attributed. Numbers must be present in the relevant product's facts. The generator must not invent firsthand testing, performance results, compatibility, prices, ratings, review counts, or product benefits.
+Use the supplied facts as the source of product details. Do not invent firsthand testing, performance results, compatibility, prices, ratings, review counts, or product benefits.
 
 For comparisons and lists, each product's narration can use only that product's own facts. The source list order is preserved exactly.
 
