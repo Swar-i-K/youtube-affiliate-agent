@@ -91,7 +91,7 @@ def main() -> None:
     import yaml
 
     shorts_config = yaml.safe_load((root / "config.yaml").read_text(encoding="utf-8")) or {}
-    _apply_shorts_timing(cfg, shorts_config.get("timing") or {})
+    _apply_shorts_timing(cfg, shorts_config.get("shorts_timing") or {})
 
     script = cli.S.md_to_script(script_path.read_text(encoding="utf-8"))
     cta = "The link is in the comments." if project.compare is None else "The links are in the comments."
