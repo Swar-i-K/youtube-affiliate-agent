@@ -57,8 +57,8 @@ The workflow uses the selected voice provider. Edge voices do not require a prov
 3. Choose **Project source**: `affiliate-control-center` or `amazon-video-agent`. `Auto` checks both and prefers `amazon-video-agent` when the same folder exists in both.
 4. Enter the exact project folder name from that repository's `projects/` directory (an ASIN or comparison/list folder).
 5. Choose the visual template and voice.
-5. Approve usage-billed voice options only if you intend to use them.
-6. Run the workflow and download the `shorts-package` artifact.
+6. Approve usage-billed voice options only if you intend to use them.
+7. Run the workflow and download the `shorts-package` artifact.
 
 The artifact contains the generated script and metadata plus the rendered MP4, thumbnail, captions, description, pinned comment, and review files when rendering succeeds. A script-generation or render failure is reported in the workflow summary; a successful GitHub commit alone is not treated as proof of a working video.
 
