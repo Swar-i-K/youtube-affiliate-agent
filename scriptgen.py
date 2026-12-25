@@ -323,6 +323,7 @@ def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
         if project.kind == "compare" and not project.pick_ok and rules.WINNER_WORDS.search(text):
             fix.append("picks a winner but not every product has 3+ hands_on_notes")
         source = s.get("source") if s.get("source") in SOURCES else "general"
+        facts_for_segment = project.facts if project.kind == "single" else (project.products[int(prod) - 1].facts if prod.isdigit() else {})
         # fact_refs are an empty compatibility field only. Shorts narration is
         # authored from facts.yaml; citation metadata does not drive pass/fail.
         fact_refs = []
