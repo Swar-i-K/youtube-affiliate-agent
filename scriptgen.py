@@ -667,11 +667,11 @@ def make_script(project, cfg: dict, style_text: str) -> dict:
         try:
             if cfg.get("length") == "shorts" and project.kind == "single" and not segs:
                 repair += (
-                    "\\nCRITICAL SCHEMA RECOVERY: the previous response supplied no usable narration segments. "
+                    "\nCRITICAL SCHEMA RECOVERY: the previous response supplied no usable narration segments. "
                     "Return a non-empty JSON array under the exact top-level key \\"segments\\". "
                     "Each item must be an object with exact keys \\"section\\": \\"features\\" and \\"text\\": \\"spoken product narration\\". "
                     "The first line must begin with the product short_name from facts.yaml. "
-                    "Do not return an empty array, prose, markdown, or a CTA-only script.\\n"
+                    "Do not return an empty array, prose, markdown, or a CTA-only script.\n"
                 )
             repaired = _ask(repair, cfg, 0.2)
             repaired_segs = validate_segments(extract_model_segments(repaired), project, ctx, cfg)
