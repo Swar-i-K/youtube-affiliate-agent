@@ -53,7 +53,6 @@ jobs:
           assert any("Checkout Affiliate Control Center" in name for name in names), "Missing affiliate-control-center checkout"
           staging = next(step for step in steps if "Prepare project from the selected source repository" in step.get("name", ""))
           assert "project_sources.py" in staging.get("run", ""), "Workflow must use the shared project stager"
-          names = [step.get("name", "") for step in steps]
           assert any("Configure the local renderer for clean Shorts output" in name for name in names), "Missing local Shorts renderer configuration"
           configure = next(step["run"] for step in steps if "Configure the local renderer for clean Shorts output" in step.get("name", ""))
           assert '["intro"] = False' in configure and '["outro"] = False' in configure
