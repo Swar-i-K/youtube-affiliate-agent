@@ -546,6 +546,7 @@ def test_cta_only_model_response_fails_without_export():
     summary, out = run_shorts(root, "B0TEST0001", CtaOnlyShortsLLM())
     assert summary["status"] == "failed"
     assert "no product narration survived" in summary["results"][0]["detail"]
+    assert "Model-output diagnostics:" in summary["results"][0]["detail"]
     assert not (out / "B0TEST0001" / "script.md").exists()
 
 
@@ -583,6 +584,34 @@ def test_single_shorts_normalizes_valid_product_narration_sections():
     assert len(narration) == 2
     assert all(x["section"] == "features" for x in narration)
     assert "FrostGuard Under Door Draft Stopper 36 Inch" in narration[0]["text"]
+    assert script["segments"][-1]["text"] == "The link is in the comments."
+
+
+class UnexpectedSchemaSingleShortsLLM:
+    def __call__(self, prompt, model, max_tokens, temperature=0.3):
+        return json.dumps({
+            "title": "Door Draft Stopper: FrostGuard Quick Look",
+            "description_intro": "A concise product overview.",
+            "tags": ["door draft stopper"],
+            "hashtags": ["#DoorDraftStopper"],
+            # Simulate a model that used an alternate narration key and unexpected
+            # section labels. Product narration should still be normalized safely.
+            "narration": [
+                {"section": "product_features", "narration": "FrostGuard: its foam core fits gaps up to 2 inches."},
+                {"section": "feature", "text": "The adhesive strip needs no tools."},
+            ],
+        })
+
+
+def test_single_shorts_recovers_alternate_segment_shape_and_section_labels():
+    root = make_repo(with_compare=False)
+    summary, out = run_shorts(root, "B0TEST0001", UnexpectedSchemaSingleShortsLLM())
+    assert summary["status"] == "success", summary
+    script = json.loads((out / "B0TEST0001" / "script.json").read_text())
+    narration = script["segments"][:-1]
+    assert len(narration) == 2
+    assert all(x["section"] == "features" for x in narration)
+    assert narration[0]["text"].startswith("FrostGuard:")
     assert script["segments"][-1]["text"] == "The link is in the comments."
 
 
