@@ -938,7 +938,7 @@ def test_coway_short_render_estimate_matches_generation_estimate():
     import render_shorts
 
     shorts_config = yaml.safe_load((Path(__file__).resolve().parents[1] / "config.yaml").read_text(encoding="utf-8"))
-    timing = shorts_config["timing"]
+    timing = shorts_config["shorts_timing"]
     assert timing["wpm"] == 155
     assert timing["lead_in"] == 0.20
     assert timing["tail"] == 2.00
