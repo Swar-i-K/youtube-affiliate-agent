@@ -121,11 +121,26 @@ def load_footage(folder: Path, prefix: str = "") -> list:
     return out
 
 
+def _find_project_dir(root: Path, name: str) -> Path:
+    """Resolve a project folder without changing its case (ASINs remain case-insensitive)."""
+    pdir = root / "projects"
+    exact = pdir / name
+    if exact.is_dir():
+        return exact
+    if not pdir.is_dir():
+        return exact
+    matches = [d for d in pdir.iterdir() if d.is_dir() and d.name.casefold() == name.casefold()]
+    if len(matches) > 1:
+        raise ProjectError(f"Multiple project folders match '{name}' ignoring case.")
+    return matches[0] if matches else exact
+
+
 def _load_single(root: Path, name: str, prefix: str = "") -> Project:
-    name = name.strip().upper()
-    d = root / "projects" / name
-    if not d.exists():
+    name = name.strip()
+    d = _find_project_dir(root, name)
+    if not d.is_dir():
         raise ProjectError(f"Folder projects/{name}/ not found.")
+    name = d.name
     f = d / "facts.yaml"
     if not f.exists():
         raise ProjectError(f"projects/{name}/facts.yaml is missing.")
@@ -138,10 +153,13 @@ def _load_single(root: Path, name: str, prefix: str = "") -> Project:
 
 
 def load_project(root: Path, name: str) -> Project:
-    name = name.strip().upper()
-    d = root / "projects" / name
+    name = name.strip()
     if not ASIN_RE.match(name):
         raise ProjectError(f"'{name}' is not a valid project name (3-40 letters, digits, - or _).")
+    d = _find_project_dir(root, name)
+    if not d.is_dir():
+        raise ProjectError(f"Folder projects/{name}/ not found.")
+    name = d.name
     list_mode = (d / "list.yaml").exists()
     cfile = d / ("list.yaml" if list_mode else "compare.yaml")
     if not cfile.exists():
@@ -150,7 +168,7 @@ def load_project(root: Path, name: str) -> Project:
     conf = normalize_keys(read_yaml(cfile))
     ids = []
     for item in conf.get("products") or []:
-        ids.append(str((item.get("id") or item.get("asin")) if isinstance(item, dict) else item).strip().upper())
+        ids.append(str((item.get("id") or item.get("asin")) if isinstance(item, dict) else item).strip())
     if list_mode:
         if not 3 <= len(ids) <= 10:
             raise ProjectError(f"projects/{name}/list.yaml must list 3 to 10 product folders (found {len(ids)}).")
@@ -158,7 +176,8 @@ def load_project(root: Path, name: str) -> Project:
         conf["shorts_source_kind"] = "list"
     elif not 2 <= len(ids) <= 3:
         raise ProjectError(f"projects/{name}/compare.yaml must list 2 to 3 product folders (found {len(ids)}).")
-    if len(set(ids)) != len(ids) or "" in ids or name in ids:
+    normalized_ids = {product_id.casefold() for product_id in ids}
+    if len(normalized_ids) != len(ids) or "" in ids or name.casefold() in normalized_ids:
         raise ProjectError(f"projects/{name}/compare.yaml: a product is listed twice, empty, or is this folder itself.")
     subs = [_load_single(root, i, prefix=f"P{n}-") for n, i in enumerate(ids, 1)]
     labels = [label_of(s.facts, s.name) for s in subs]
