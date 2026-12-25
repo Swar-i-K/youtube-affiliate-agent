@@ -617,6 +617,9 @@ def make_script(project, cfg: dict, style_text: str) -> dict:
     ctx = build_context(project)
     key, preset = preset_for(project, cfg)
     lo, hi, target = preset["min_minutes"], preset["max_minutes"], preset["target_minutes"]
+    if cfg.get("length") == "shorts":
+        # Use a separate timing profile so the ordinary short-video preset stays unchanged.
+        cfg["timing"].update(cfg.get("shorts_timing") or {})
     n_words, n_lines = target_words(cfg, target)
     if cfg.get("length") == "shorts" and project.kind == "compare":
         n_words = max(n_words, 12 * len(project.products) + 8)
