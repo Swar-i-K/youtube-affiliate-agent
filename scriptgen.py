@@ -598,9 +598,24 @@ def enforce_shorts_cta(segs: list, project) -> list:
         r"\b(?:product )?links? (?:in the )?(?:comments?|pinned comments?|description)\b",
         re.I,
     )
-    kept = [x for x in segs if not banned.search(x["text"]) and not cta_pattern.search(x["text"])]
+    kept = []
+    for segment in segs:
+        text = segment["text"]
+        # Drop prohibited sign-offs, but strip a comments-link CTA from mixed
+        # narration instead of deleting the valid product sentence with it.
+        if banned.search(text):
+            continue
+        narration = cta_pattern.sub("", text)
+        narration = re.sub(r"\\s+", " ", narration).strip(" \\t,;:-")
+        narration = re.sub(r"\\s+([.!?])", r"\\1", narration)
+        narration = re.sub(r"[.!?]{2,}", ".", narration).strip()
+        if not narration or len(re.findall(r"[A-Za-z0-9'’\\-]+", narration)) < 3:
+            continue
+        cleaned = dict(segment)
+        cleaned["text"] = narration
+        kept.append(cleaned)
     if project.kind == "compare":
-        kept = [x for x in kept if re.fullmatch(r"product_\d+", x["section"])]
+        kept = [x for x in kept if re.fullmatch(r"product_\\d+", x["section"])]
     else:
         kept = [x for x in kept if x["section"] in {"features", "in_use", "limits"}]
     kept.append({
