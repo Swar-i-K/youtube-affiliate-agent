@@ -4,9 +4,15 @@ on:
   workflow_dispatch:
     inputs:
       project:
-        description: "Exact project folder under amazon-video-agent/projects (ASIN or comparison/list folder)"
+        description: "Exact project folder under the selected source repository's projects/ directory"
         required: true
         type: string
+      project_source:
+        description: "Project source. Auto prefers amazon-video-agent if the same folder exists in both repositories."
+        required: true
+        type: choice
+        default: auto
+        options: [auto, amazon-video-agent, affiliate-control-center]
       template:
         description: "Video visual template"
         required: true
@@ -56,6 +62,7 @@ jobs:
     timeout-minutes: 30
     env:
       PROJECT: ${{ inputs.project }}
+      PROJECT_SOURCE: ${{ inputs.project_source }}
       SHORTS_RUN_ID: ${{ github.run_id }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       # Rendering runs from the public video-agent source inside this workflow.
@@ -80,114 +87,32 @@ jobs:
           path: video-agent
           lfs: false
 
-      - name: Validate project and fetch only its LFS media
-        shell: bash
-        run: |
-          set -euo pipefail
-          PROJECT="$(printf '%s' "$PROJECT" | xargs)"
-          [[ "$PROJECT" =~ ^[A-Za-z0-9][A-Za-z0-9_-]{2,39}$ ]] || { echo "::error::Invalid project folder name"; exit 1; }
-          [[ "$PROJECT" != SHORTS-* ]] || { echo "::error::SHORTS-* folders are internal render aliases; select the original source project instead."; exit 1; }
-          test -d "video-agent/projects/$PROJECT" || { echo "::error::No project folder video-agent/projects/$PROJECT"; exit 1; }
-          cd video-agent
-          git lfs install --local
-          INCLUDES="$(python - "$PROJECT" <<'PY'
-          import re, sys
-          from pathlib import Path
-          name = sys.argv[1]
-          folder = Path("projects") / name
-          paths = [f"projects/{name}/**"]
-          for config_name in ("compare.yaml", "list.yaml"):
-              cfg = folder / config_name
-              if not cfg.exists():
-                  continue
-              lines = cfg.read_text(encoding="utf-8").splitlines()
-              ids, in_products, order = [], False, "countdown"
-              for line in lines:
-                  if re.match(r"^order\s*:", line):
-                      order = line.split(":", 1)[1].strip().lower().replace(chr(34), "").replace(chr(39), "")
-                  inline = re.match(r"^products\s*:\s*\[(.*)\]", line)
-                  if inline:
-                      ids.extend(re.findall(r"[A-Za-z0-9_-]{3,40}", inline.group(1)))
-                      continue
-                  if re.match(r"^products\s*:", line):
-                      in_products = True
-                      continue
-                  if in_products and line and not line[0].isspace():
-                      break
-                  if in_products:
-                      clean = line.replace(chr(34), "").replace(chr(39), "")
-                      match = re.search(r"(?:id|asin)\s*:\s*([A-Za-z0-9_-]{3,40})", clean, re.I)
-                      if not match:
-                          match = re.match(r"\s*-\s*([A-Za-z0-9_-]{3,40})", clean)
-                      if match:
-                          ids.append(match.group(1))
-              if config_name == "list.yaml" and order == "countdown":
-                  ids = list(reversed(ids))
-              paths.extend(f"projects/{asin}/**" for asin in ids)
-              break
-          print(",".join(paths))
-          PY
-          )"
-          git lfs pull --include="$INCLUDES" --exclude=""
-          cd ..
-          echo "PROJECT=$PROJECT" >> "$GITHUB_ENV"
+      - name: Checkout Affiliate Control Center
+        uses: actions/checkout@v4
+        with:
+          repository: Swar-i-K/affiliate-control-center
+          ref: main
+          path: affiliate-control-center
+          lfs: false
 
-      - name: Copy selected project and its product facts into the Shorts workspace
-        run: |
-          python - <<'PY'
-          import re, shutil
-          from pathlib import Path
-          import os
-          name = os.environ["PROJECT"]
-          src, dst = Path("video-agent/projects"), Path("projects")
-          selected = src / name
-          dst.mkdir(exist_ok=True)
-          shutil.copytree(selected, dst / name, dirs_exist_ok=True, ignore=shutil.ignore_patterns("out", ".cache", "asset_usage.json"))
-          for config_name in ("compare.yaml", "list.yaml"):
-              cfg = selected / config_name
-              if not cfg.exists():
-                  continue
-              lines = cfg.read_text(encoding="utf-8").splitlines()
-              ids, in_products, order = [], False, "countdown"
-              for line in lines:
-                  if re.match(r"^order\s*:", line):
-                      order = line.split(":", 1)[1].strip().lower().replace(chr(34), "").replace(chr(39), "")
-                  inline = re.match(r"^products\s*:\s*\[(.*)\]", line)
-                  if inline:
-                      ids.extend(re.findall(r"[A-Za-z0-9_-]{3,40}", inline.group(1)))
-                      continue
-                  if re.match(r"^products\s*:", line):
-                      in_products = True
-                      continue
-                  if in_products and line and not line[0].isspace():
-                      break
-                  if in_products:
-                      clean = line.replace(chr(34), "").replace(chr(39), "")
-                      match = re.search(r"(?:id|asin)\s*:\s*([A-Za-z0-9_-]{3,40})", clean, re.I)
-                      if not match:
-                          match = re.match(r"\s*-\s*([A-Za-z0-9_-]{3,40})", clean)
-                      if match:
-                          ids.append(match.group(1))
-              for asin in ids:
-                  product = src / asin
-                  if not product.is_dir():
-                      raise SystemExit(f"Referenced product folder is missing: {asin}")
-                  shutil.copytree(product, dst / asin, dirs_exist_ok=True, ignore=shutil.ignore_patterns("out", ".cache", "asset_usage.json"))
-              break
-          PY
-
-      - name: Set up Python and install rendering dependencies
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
 
-      - name: Install FFmpeg and Python packages
+      - name: Install FFmpeg, Git LFS and Python dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core git-lfs
           pip install -r requirements.txt
           pip install -r video-agent/requirements.txt
+
+      - name: Prepare project from the selected source repository
+        env:
+          PROJECT: ${{ inputs.project }}
+          PROJECT_SOURCE: ${{ inputs.project_source }}
+        run: python project_sources.py
 
       - name: Generate Shorts script and upload package
         env:
