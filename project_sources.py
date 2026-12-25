@@ -213,11 +213,11 @@ def main() -> None:
         affiliate_control_center_root=root / "affiliate-control-center",
         fetch_lfs=True,
     )
-    github_env = os.environ.get("GITHUB_ENV")
-    if github_env:
-        with open(github_env, "a", encoding="utf-8") as env:
-            env.write(f"PROJECT={result['project']}\n")
-            env.write(f"PROJECT_SOURCE_RESOLVED={result['source']}\n")
+    github_output = os.environ.get("GITHUB_OUTPUT")
+    if github_output:
+        with open(github_output, "a", encoding="utf-8") as output:
+            output.write(f"project={result['project']}\n")
+            output.write(f"source={result['source']}\n")
     print(
         f"Prepared {result['project']} from {result['source']}; "
         f"linked product folders: {len(result['linked_products'])}"
