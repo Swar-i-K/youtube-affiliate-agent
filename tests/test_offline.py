@@ -870,16 +870,74 @@ use_cases: [air purifier for home, air purifier for dust, air purifier for bedro
     assert shorts_gen.shorts_issues(cleaned, p) == []
 
 
-def test_shorts_renderer_adds_missing_timing_config_safely():
+def test_shorts_renderer_maps_shorts_timing_to_video_agent_fields():
     import render_shorts
-    cfg = {"video": {}, "length": {}}
-    render_shorts._apply_shorts_timing(cfg)
-    assert cfg["timing"] == {
+
+    timing = {
+        "wpm": 155,
         "lead_in": 0.20,
         "tail": 2.00,
         "pause_sentence": 0.12,
         "pause_section": 0.04,
     }
+    cfg = {
+        "video": {},
+        "length": {"wpm": 155, "lead_in": 0.8, "tail": 4.0},
+        "voice": {"pause_sentence": 0.40, "pause_section": 0.75},
+    }
+    render_shorts._apply_shorts_timing(cfg, timing)
+    assert cfg["length"]["wpm"] == 155
+    assert cfg["length"]["lead_in"] == 0.20
+    assert cfg["length"]["tail"] == 2.00
+    assert cfg["voice"]["pause_sentence"] == 0.12
+    assert cfg["voice"]["pause_section"] == 0.04
+
+
+def test_coway_short_render_estimate_matches_generation_estimate():
+    import render_shorts
+
+    texts = [
+        "Coway Airmega Mighty filters dust, pollen, pet dander and odors with four stages.",
+        "True HEPA catches 99.97 % of particles down to 0.3 microns; pre-filter is washable.",
+        "Auto mode auto-adjusts fan speed, Eco mode backs off when air is clean.",
+        "Covers 361 sq ft at 4.8 changes per hour, 874 sq ft at 2, noise 24-53 dB.",
+        "The link is in the comments.",
+    ]
+    generated_segments = [
+        {"section": "features" if i < 4 else "verdict", "text": text}
+        for i, text in enumerate(texts)
+    ]
+    timing = {
+        "wpm": 155,
+        "lead_in": 0.20,
+        "tail": 2.00,
+        "pause_sentence": 0.12,
+        "pause_section": 0.04,
+    }
+    generated_cfg = {"length": "shorts", "timing": timing}
+    generated_estimate = shorts_gen.estimate_minutes(generated_segments, generated_cfg)
+
+    renderer_cfg = {
+        "length": {"min_minutes": 0.10, "max_minutes": 0.50, "wpm": 155, "lead_in": 0.8, "tail": 4.0},
+        "voice": {"pause_sentence": 0.40, "pause_section": 0.75},
+    }
+    render_shorts._apply_shorts_timing(renderer_cfg, timing)
+    render_segments = [dict(segment) for segment in generated_segments]
+    render_segments[-1]["section"] = "outro"
+    words = sum(shorts_gen.word_count(segment["text"]) for segment in render_segments)
+    seconds = words / (renderer_cfg["length"]["wpm"] / 60.0)
+    seconds += len(render_segments) * renderer_cfg["voice"]["pause_sentence"]
+    previous = None
+    for segment in render_segments:
+        if previous and segment["section"] != previous:
+            seconds += renderer_cfg["voice"]["pause_section"]
+        previous = segment["section"]
+    renderer_estimate = (
+        seconds + renderer_cfg["length"]["lead_in"] + renderer_cfg["length"]["tail"]
+    ) / 60.0
+
+    assert abs(renderer_estimate - generated_estimate) < 1e-9
+    assert renderer_estimate < renderer_cfg["length"]["max_minutes"]
 
 
 if __name__ == "__main__":
