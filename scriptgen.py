@@ -137,12 +137,12 @@ def build_prompt(project, cfg: dict, ctx: dict, style_text: str, n_words: int, n
         spoken_name = str(project.facts.get("short_name") or project.facts.get("product_name") or "").strip()
         sections = (f"Shorts structure: start immediately with this product name from facts.yaml in the first spoken line: {spoken_name!r}. Use short_name when present; otherwise use product_name. Do NOT expand it to or require the longer full product_name. No hook, intro, context, recap or sign-off. Write 2–5 concise product-feature lines, each with practical benefits or buying reasons. Use only this product's facts. "
                     "IMPORTANT JSON SECTION RULE: put EVERY spoken product-narration segment in section='features'. Do not use overview, hook, context, who_for, who_skip or verdict for product narration. "
-                    "Across the COMPLETE Short, cite at least TWO DIFFERENT exact FACTS items (2–5 distinct fact_refs total). A repeated fact counts only once. If one line cannot naturally cover two facts, write another concise narration line. Each narration segment must cite 1–2 exact complete fact items copied verbatim from this product FACTS, accurately described in that line. Do not write a line without fact_refs. "
+                    "Use only this product's supplied facts as the source of product details. fact_refs are optional metadata and are not required or used to approve narration. Do not add or change spoken lines just to satisfy references or citation counts. Paraphrase naturally but preserve each fact's meaning, scope, and qualifications, including wording such as designed to, helps, approximately, and stated test conditions. Manufacturer claims already included in facts.yaml may be narrated directly without repetitive 'the brand says' or 'according to the listing' wording. Do not present a manufacturer claim as firsthand testing or turn a qualified design claim into a guarantee. "
                     "Do not invent personal testing or first-person experience. Keep the complete spoken script, including CTA, within 30 seconds. No greetings, channel promotion, affiliate promotion, Amazon mentions, prices or unnecessary explanation. "
                     "The final and ONLY spoken CTA must be exactly: 'The link is in the comments.'")
     elif cfg.get("length") == "shorts" and project.kind == "compare":
         sections = ("Shorts structure: start immediately with product one's spoken name from facts.yaml. For each product, use short_name when present; otherwise use product_name. Do NOT expand a short_name to or require the longer full product_name. No intro, context, transitions, recap or sign-off. Include exactly one narration segment for EACH product, in supplied order. Each segment must say that product's chosen spoken name and cover 2–5 distinct, useful, fact-backed features or buying reasons. Never mix facts between products. "
-                    "For EACH product segment, return fact_refs containing 2–5 exact, complete fact items copied verbatim from THAT product's FACTS. The narration must accurately describe those referenced facts. Do not invent personal testing or first-person experience. "
+                    "Use only that product's supplied facts as the source of product details. fact_refs are optional metadata and are not required or used to approve narration. Paraphrase naturally while preserving each fact's meaning, scope, and qualifications. Manufacturer claims already included in facts.yaml may be narrated directly without repetitive source-attribution wording. Do not invent personal testing or first-person experience. "
                     "Keep the complete spoken script, including CTA, within 30 seconds. No greetings, channel promotion, affiliate promotion, Amazon mentions, prices or repeated points. "
                     "The final and ONLY spoken CTA must be exactly: 'The links are in the comments.' Do not make unsupported head-to-head claims.")
     if project.conf.get("shorts_source_kind") == "list":
@@ -150,7 +150,7 @@ def build_prompt(project, cfg: dict, ctx: dict, style_text: str, n_words: int, n
         spoken_names = [str(s.facts.get("short_name") or s.facts.get("product_name") or "").strip() for s in project.products]
         sections = ("Shorts list structure: start immediately with product one; no hook, intro, context, transition, recap or sign-off. Cover EVERY pick in exact supplied order. For each product, use short_name from facts.yaml when present; otherwise use product_name. Do NOT expand a short_name to or require the longer full product_name. Use exactly one concise spoken segment per product, saying its chosen spoken name and 2–5 distinct useful fact-backed features, practical benefits or buying reasons. End with exactly one CTA. "
                     + "Product spoken names in supplied order: " + json.dumps(spoken_names, ensure_ascii=False) + ". "
-                    "For EACH product segment, return fact_refs containing 2–5 exact, complete fact items copied verbatim from THAT product's FACTS. The narration must accurately describe those referenced facts. Do not invent personal testing or first-person experience. "
+                    "Use only that product's supplied facts as the source of product details. fact_refs are optional metadata and are not required or used to approve narration. Paraphrase naturally while preserving each fact's meaning, scope, and qualifications. Manufacturer claims already included in facts.yaml may be narrated directly without repetitive source-attribution wording. Do not invent personal testing or first-person experience. "
                     "This is a hard 30-second maximum, including the CTA. Aim for a natural 20–30 second read, never over 30 seconds. For a five-product list, aim for about 60–68 spoken words total including the CTA; compress wording, never omit a product or its facts. If all products cannot fit, fail clearly rather than dropping products. "
                     "No greetings, requests to like/share/subscribe/follow, thank-you notes, recap phrases, affiliate disclosures, affiliate URLs, Amazon mentions or promotional callouts. "
                     "The final and ONLY spoken CTA must be exactly: 'The links are in the comments.'")
@@ -193,7 +193,7 @@ Return ONE JSON object and nothing else:
  "tags": ["<8-12 relevant tags>"],
  "hashtags": ["<3-5 hashtags like #drafts, no spaces>"],
  "segments": [
-  {{"id": 1, "section": "<section name>", {seg_product}"text": "<narration>", "fact_refs": ["<exact fact item copied from this product FACTS>"], "visual": "<what viewers should see>", "onscreen": "", "asset_ids": [], "source": "claim|spec|handson|general", "keywords": ["<keywords used in this line>"], "priority": 1}}
+  {{"id": 1, "section": "<section name>", {seg_product}"text": "<narration>", "visual": "<what viewers should see>", "onscreen": "", "asset_ids": [], "source": "claim|spec|handson|general", "keywords": ["<keywords used in this line>"], "priority": 1}}
  ],
  {schema_extra}
  "recommendation": "{rec_hint}"
@@ -255,73 +255,8 @@ def renumber(segs: list) -> None:
         x["id"] = str(i)
 
 
-def evidence_items_for(project, product: str = "all") -> list:
-    """Return product-specific evidence items, excluding metadata and creator-facing notes."""
-    if project.kind == "single":
-        facts = project.facts
-    else:
-        if not product.isdigit() or not 1 <= int(product) <= len(project.products):
-            return []
-        facts = project.products[int(product) - 1].facts
-    keys = ("manufacturer_claims", "specs", "hands_on_notes", "pros", "cons", "not_for", "use_cases")
-    return [rules.clean_text(str(item)) for key in keys for item in (facts.get(key) or []) if str(item).strip()]
-
-
-def shorts_attributed(text: str, facts: dict) -> bool:
-    if rules.ATTRIBUTION.search(text):
-        return True
-    brand = str(facts.get("brand") or "").strip()
-    patterns = [r"\b(?:the )?brand\s+(?:says|states|recommends|describes|claims|reports|offers|warrants|advises)\b", r"\blisting(?:'s|’s)\b"]
-    if brand:
-        patterns.append(r"\b" + re.escape(brand) + r"\s+(?:says|states|recommends|describes|claims|reports|offers|warrants|advises)\b")
-    return any(re.search(pattern, text, re.I) for pattern in patterns)
-
-
-def shorts_text_supported(text: str, refs: list, facts: dict) -> bool:
-    """Check a spoken line against the combined cited facts, allowing natural paraphrase."""
-    clean = text
-    for key in ("product_name", "brand", "short_name"):
-        name = str(facts.get(key) or "").strip()
-        if name:
-            clean = re.sub(re.escape(name), " ", clean, flags=re.I)
-
-    # Evaluate all cited facts together. A single spoken sentence can describe
-    # multiple independently verified features (for example, the design AND
-    # the draft-blocking function); requiring one fact to cover the whole line
-    # incorrectly rejects that natural construction.
-    narration_only = {"add", "feature", "include", "come", "look", "cute", "while",
-                      # attribution wording the rules REQUIRE for brand claims ("the brand says", "according to the listing")
-                      "brand", "says", "say", "according", "listing", "listed", "states", "state", "maker", "manufacturer",
-                      "claims", "claim", "has", "have", "had"}
-    def tokens(value):
-        result = set()
-        for word in rules.words(str(value).replace("-", " ").replace("'s ", " ").replace("'s", " ")):      # 3-inch == 3 inches, screw-free == screw free
-            # Light normalization handles common inflections without importing
-            # a heavyweight NLP dependency (seal/seals/sealing, gap/gaps).
-            if word.endswith("ing") and len(word) > 5:
-                word = word[:-3]
-                if len(word) > 2 and word[-1] == word[-2]:
-                    word = word[:-1]
-            elif word.endswith("ed") and len(word) > 4:
-                word = word[:-2]
-            if len(word) > 4 and word.endswith(("che", "she", "xe")):      # words() strips only the "s": inches -> inche, boxes -> boxe
-                word = word[:-1]
-            result.add(word)
-        return result
-
-    spoken = tokens(clean) - tokens(" ".join(narration_only))      # stem the ignore list the same way (according -> accord, listing -> list)
-    if not spoken:
-        return False
-    supported = set()
-    for fact in refs:
-        supported.update(tokens(str(fact)))
-    # Every substantive content word must be grounded in at least one of the
-    # cited facts. Subjective presentation words are ignored, not factual claims.
-    return spoken <= supported
-
-
 def shorts_issues(segs: list, project) -> list:
-    """Validate final Shorts narration after filtering: product coverage, facts.yaml spoken names and cited facts."""
+    """Check Shorts structure and spoken product names; facts.yaml remains the narration source."""
     issues = []
     if project.kind == "single":
         body = [s for s in segs if s["section"] in {"features", "in_use", "limits"}]
@@ -330,31 +265,15 @@ def shorts_issues(segs: list, project) -> list:
             return ["no product narration survived Shorts cleanup"]
         if name and name.casefold() not in body[0]["text"].casefold():
             issues.append("the first spoken product line must contain the product name from facts.yaml (short_name if present, otherwise product_name)")
-        refs = []
-        for s in body:
-            refs.extend(s.get("fact_refs") or [])
-            if not s.get("fact_refs"):
-                issues.append(f"line [{s['id']}] has no verified fact_refs")
-            elif not shorts_text_supported(s["text"], s["fact_refs"], project.facts):
-                issues.append(f"line [{s['id']}] is not supported by its cited fact_refs")
-        unique = list(dict.fromkeys(refs))
-        if not 2 <= len(unique) <= 5:
-            issues.append(f"single-product Shorts need 2–5 distinct fact_refs; found {len(unique)}")
     else:
         for i, sub in enumerate(project.products, 1):
             rows = [s for s in segs if s["section"] == f"product_{i}"]
             if len(rows) != 1:
                 issues.append(f"product {i} ({sub.facts.get('product_name', sub.name)}) needs exactly one narration segment; found {len(rows)}")
                 continue
-            row = rows[0]
             name = str(sub.facts.get("short_name") or sub.facts.get("product_name") or "").strip()
-            if name and name.casefold() not in row["text"].casefold():
+            if name and name.casefold() not in rows[0]["text"].casefold():
                 issues.append(f"product {i} narration must contain its spoken name from facts.yaml (short_name if present, otherwise product_name)")
-            refs = list(dict.fromkeys(row.get("fact_refs") or []))
-            if not 2 <= len(refs) <= 5:
-                issues.append(f"product {i} needs 2–5 distinct fact_refs; found {len(refs)}")
-            elif not shorts_text_supported(row["text"], refs, sub.facts):
-                issues.append(f"product {i} narration is not supported by its cited fact_refs")
     return issues
 
 
@@ -404,31 +323,12 @@ def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
         if project.kind == "compare" and not project.pick_ok and rules.WINNER_WORDS.search(text):
             fix.append("picks a winner but not every product has 3+ hands_on_notes")
         source = s.get("source") if s.get("source") in SOURCES else "general"
-        facts_for_segment = project.facts if project.kind == "single" else (project.products[int(prod) - 1].facts if prod.isdigit() else {})
+        # fact_refs are an empty compatibility field only. Shorts narration is
+        # authored from facts.yaml; citation metadata does not drive pass/fail.
         fact_refs = []
+        if source == "claim" and cfg.get("length") != "shorts" and not rules.ATTRIBUTION.search(text):
+            warn.append("brand claim without attribution (the brand says / designed to)")
         if cfg.get("length") == "shorts":
-            raw_refs = s.get("fact_refs") if isinstance(s.get("fact_refs"), list) else []
-            evidence = evidence_items_for(project, prod)
-            for raw_ref in raw_refs:
-                ref = rules.clean_text(str(raw_ref))
-                exact = next((item for item in evidence if item.casefold() == ref.casefold()), None)
-                if exact and exact not in fact_refs:
-                    fact_refs.append(exact)
-            if len(fact_refs) != len([x for x in raw_refs if str(x).strip()]):
-                fix.append("fact_refs must be exact fact items copied from this product's FACTS")
-            if not fact_refs:
-                fix.append("Shorts narration must cite at least one exact product fact in fact_refs")
-            elif not shorts_text_supported(text, fact_refs, project.facts if project.kind == "single" else project.products[int(prod) - 1].facts):
-                fix.append("narration is not supported by its cited fact_refs")
-        if source == "claim" and not (shorts_attributed(text, facts_for_segment) if cfg.get("length") == "shorts" else rules.ATTRIBUTION.search(text)):
-            if cfg.get("length") == "shorts":
-                fix.append("manufacturer claims must be attributed (for example, 'the brand says' or 'the listing states')")
-            else:
-                warn.append("brand claim without attribution (the brand says / designed to)")
-        if cfg.get("length") == "shorts":
-            manufacturer_claims = {rules.clean_text(str(x)).casefold() for x in (facts_for_segment.get("manufacturer_claims") or [])}
-            if any(ref.casefold() in manufacturer_claims for ref in fact_refs) and not shorts_attributed(text, facts_for_segment):
-                fix.append("manufacturer_claims fact_refs must be attributed in the spoken line")
             non_name_text = text
             for key in ("product_name", "brand", "short_name"):
                 name = str(facts_for_segment.get(key) or "").strip()
@@ -439,7 +339,7 @@ def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
         low = text.lower()
         for a in rules.ABSOLUTES:
             if a in low and a not in ctx["facts_blob"].lower():
-                if cfg.get("length") == "shorts" and a not in " ".join(fact_refs).lower():
+                if cfg.get("length") == "shorts":
                     fix.append(f"uses unsupported absolute wording '{a}'")
                 else:
                     warn.append(f"absolute wording '{a}' is not in the facts")
@@ -718,18 +618,11 @@ def make_script(project, cfg: dict, style_text: str) -> dict:
         if not issues:
             break
         feedback = "\n- ".join(issues)
-        evidence_note = ""
-        if cfg.get("length") == "shorts" and project.kind == "single":
-            evidence_note = ("\nEVIDENCE REPAIR REQUIREMENT: the COMPLETE Short must cite 2–5 DISTINCT exact fact items TOTAL, "
-                             "never 6 or more. Each narration line must cite only 1–2 exact facts that directly support that line. "
-                             "Remove redundant references rather than adding more facts. Choose only from this product evidence list:\n- "
-                             + "\n- ".join(evidence_items_for(project, "1")) + "\n")
         repair = (f"{prompt}\n\nYOUR PREVIOUS ANSWER:\n{json.dumps(raw, ensure_ascii=False)}\n\n"
                   f"REPAIR ROUND {repair_round + 1}: fix EVERY listed hard failure. Preserve valid narration and all hard rules. "
-                  f"For a single-product Short, the complete script must contain 2–5 DISTINCT fact_refs TOTAL; "
-                  f"count unique fact_refs across every narration segment, not per line. Six is a failure. "
-                  f"Do not add facts or duplicate references to reach the minimum. Return the COMPLETE corrected JSON:\\n- {feedback}"
-                  f"{evidence_note}\\n")
+                  f"Use facts.yaml as the only product-fact source; fact_refs are optional metadata and must not drive wording, citation counts, or pass/fail decisions. "
+                  f"Preserve the scope and qualifications in the supplied facts. Manufacturer claims in facts.yaml do not need repetitive spoken attribution. "
+                  f"Return the COMPLETE corrected JSON:\\n- {feedback}\\n")
         try:
             repaired = _ask(repair, cfg, 0.2)
             repaired_segs = validate_segments(repaired.get("segments"), project, ctx, cfg)

@@ -633,7 +633,6 @@ def test_single_shorts_keeps_product_facts_and_one_final_cta():
     assert "FrostGuard Under Door Draft Stopper 36 Inch" in spoken[0]["text"]
     assert spoken[-1]["text"] == "The link is in the comments."
     assert sum(x["text"] == "The link is in the comments." for x in spoken) == 1
-    assert sum(len(x.get("fact_refs") or []) for x in spoken[:-1]) >= 2
     assert not any(x["section"] in {"hook", "context", "overview", "who_for"} for x in spoken[:-1])
 
 
@@ -678,10 +677,9 @@ def test_compare_shorts_covers_every_product_in_supplied_order():
     assert "FrostGuard Under Door Draft Stopper 36 Inch" in products[0]["text"]
     assert "SnugSeal Brush Door Sweep 40 Inch" in products[1]["text"]
     assert spoken[-1]["text"] == "The links are in the comments."
-    assert all(2 <= len(x["fact_refs"]) <= 5 for x in products)
 
 
-def test_shorts_rejects_first_person_and_unattributed_claims():
+def test_shorts_rejects_first_person_but_allows_facts_yaml_claims_without_attribution():
     root = make_repo(with_compare=False)
     p = proj.load_project(root, "B0TEST0001")
     cfg = main.load_config(root / "config.yaml")
@@ -690,14 +688,13 @@ def test_shorts_rejects_first_person_and_unattributed_claims():
     raw = [
         seg("features", "I tested this foam core and it fits gaps up to 2 inches.", "handson", p=1),
         seg("features", "The adhesive strip needs no tools.", "claim", p=1),
+        seg("features", "This Amazon affiliate link may earn a commission.", "general", p=1),
     ]
-    raw[0]["fact_refs"] = ["Foam core fits gaps up to 2 inches"]
-    raw[1]["fact_refs"] = ["Adhesive strip, no tools needed"]
-    raw.append(seg("features", "This Amazon affiliate link may earn a commission.", "general", p=1))
-    raw[2]["fact_refs"] = ["Foam core fits gaps up to 2 inches"]
+    raw[1]["fact_refs"] = ["not an exact fact reference"]
     cleaned = shorts_gen.validate_segments(raw, p, ctx, cfg)
     assert any("first-person" in issue for issue in cleaned[0]["fix"])
-    assert any("must be attributed" in issue for issue in cleaned[1]["fix"])
+    assert not cleaned[1]["fix"], cleaned[1]["fix"]
+    assert not cleaned[1]["fact_refs"]
     assert any("Amazon mentions" in issue for issue in cleaned[2]["fix"])
 
 
@@ -722,7 +719,6 @@ def test_ranked_list_shorts_preserves_all_products_and_order_under_30_seconds():
     assert "ThirdBrand Under Door Draft Stopper 36 Inch" in products[2]["text"]
     assert script["segments"][-1]["text"] == "The links are in the comments."
     assert script["estimated_minutes"] <= 0.5
-    assert all(2 <= len(x["fact_refs"]) <= 5 for x in products)
 
 
 def test_shorts_quality_gate_rejects_cta_only_and_preserves_ordinary_like():
@@ -818,31 +814,60 @@ def test_compare_script_md_is_read_by_the_real_video_agent():
 
 
 
-def test_shorts_support_combines_multiple_facts_and_allows_natural_paraphrase():
-    facts = {
-        "product_name": "MARWOOD Under Door Draft Stopper",
-        "brand": "MARWOOD",
-        "short_name": "MARWOOD",
-    }
-    refs = [
-        "Grey dog design",
-        "Seals gaps under doors to help block drafts",
+def test_coway_short_accepts_facts_yaml_narration_without_fact_refs_or_forced_attribution():
+    root = make_repo(with_compare=False)
+    old_folder = root / "projects" / "B0TEST0001"
+    coway_folder = root / "projects" / "B01728NLRG"
+    old_folder.rename(coway_folder)
+    (coway_folder / "facts.yaml").write_text(
+        """asin: B01728NLRG
+product_name: "Coway Airmega AP-1512HH Mighty Air Purifier"
+brand: "Coway"
+short_name: "Coway Airmega Mighty"
+category: "Home"
+audience: "Shoppers comparing home air purifiers"
+affiliate_url: "https://link.amazon/example"
+keywords: [air purifier, True HEPA, indoor air filtration]
+manufacturer_claims:
+  - "Uses a four-stage filtration system consisting of a washable pre-filter, deodorization filter, True HEPA filter, and bipolar ionizer."
+  - "The True HEPA filter is designed to capture 99.97% of particles as small as 0.3 microns under the manufacturer's stated test conditions."
+  - "Includes Auto mode, which adjusts fan speed based on detected indoor pollution levels."
+  - "Includes Eco mode, which reduces operation when the air quality sensor detects clean air."
+specs:
+  - "Filter system: pre-filter, deodorization filter, True HEPA filter, and bipolar ionizer."
+  - "Clean Air Delivery Rate (CADR): 233 for smoke, 246 for dust, and 240 for pollen."
+  - "Power consumption: 77 watts."
+hands_on_notes: []
+pros:
+  - "Four-stage filtration with a washable pre-filter."
+  - "Auto mode adjusts fan speed based on detected pollution levels."
+  - "Eco mode reduces operation when the sensor detects clean air."
+  - "The ionizer can be switched off."
+cons:
+  - "The deodorization filter and True HEPA filter require periodic replacement."
+  - "The purifier does not humidify the air."
+not_for:
+  - "People who need an air purifier and humidifier in one appliance."
+use_cases: [air purifier for home, air purifier for dust, air purifier for bedroom]
+""",
+        encoding="utf-8",
+    )
+    p = proj.load_project(root, "B01728NLRG")
+    cfg = main.load_config(root / "config.yaml")
+    cfg["length"] = "shorts"
+    ctx = shorts_gen.build_context(p)
+    raw = [
+        seg("features", "Coway Airmega Mighty uses a four-stage filtration system with a washable pre-filter, deodorization filter, True HEPA filter, and bipolar ionizer.", "claim", p=1),
+        seg("features", "The True HEPA filter is designed to capture 99.97% of particles as small as 0.3 microns under the manufacturer's stated test conditions.", "claim", p=1),
+        seg("features", "Auto mode adjusts fan speed based on detected indoor pollution levels.", "claim", p=1),
+        seg("features", "Eco mode reduces operation when the air quality sensor detects clean air.", "claim", p=1),
     ]
-    assert shorts_gen.shorts_text_supported(
-        "MARWOOD under door draft stopper adds a cute grey dog while sealing the gap.",
-        refs,
-        facts,
-    )
-
-
-def test_shorts_support_still_rejects_unsubstantiated_product_claims():
-    facts = {"product_name": "MARWOOD Under Door Draft Stopper", "short_name": "MARWOOD"}
-    refs = ["Grey dog design", "Seals gaps under doors"]
-    assert not shorts_gen.shorts_text_supported(
-        "MARWOOD has a waterproof antibacterial coating.",
-        refs,
-        facts,
-    )
+    # A missing or even incorrectly populated fact_refs field must not reject accurate narration.
+    raw[1]["fact_refs"] = ["not an exact reference"]
+    cleaned = shorts_gen.validate_segments(raw, p, ctx, cfg)
+    assert all(not row["fix"] for row in cleaned), [row["fix"] for row in cleaned]
+    assert all(not row["fact_refs"] for row in cleaned)
+    assert shorts_gen.shorts_issues(cleaned, p) == []
 
 
 def test_shorts_renderer_adds_missing_timing_config_safely():
