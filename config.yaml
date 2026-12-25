@@ -19,17 +19,24 @@ llm:
   model: "openai/gpt-oss-120b"
   max_tokens: 6000
 
-# Canonical Shorts timing. The generator estimator and render adapter both read these values.
-# Keep narration + pauses + lead-in + tail within the strict 30-second video budget.
+# Long-form timing. Shorts use the separate shorts_timing block below.
 timing:
+  wpm: 155
+  pause_sentence: 0.40
+  pause_section: 0.75
+  lead_in: 0.8
+  tail: 4.0
+  outro_words: 22        # the sign-off line the video agent adds automatically
+  disclosure_mode: description_only   # full | on_screen | description_only  (same setting as the video agent)
+  disclosure_words: 24   # only counted when disclosure_mode is full
+
+# Canonical Shorts timing. The generator estimator and render adapter both read these values.
+shorts_timing:
   wpm: 155
   pause_sentence: 0.12
   pause_section: 0.04
   lead_in: 0.20
   tail: 2.00
-  outro_words: 22        # the sign-off line the video agent adds automatically
-  disclosure_mode: description_only   # full | on_screen | description_only  (same setting as the video agent)
-  disclosure_words: 24   # only counted when disclosure_mode is full
 
 length_presets:          # same numbers as the video agent
   review:  {min_minutes: 3.5, max_minutes: 8.0, target_minutes: 5.0}
