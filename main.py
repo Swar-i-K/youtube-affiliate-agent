@@ -70,7 +70,8 @@ def run(root: Path = ROOT, cfg: dict | None = None, only: str | None = None, out
         r = {"project": name}
         try:
             p = proj.load_project(root, name)
-            r["project"] = p.name
+            name = p.name
+            r["project"] = name
             errors, warnings = proj.validate(p)
             if errors:
                 r.update(status="blocked", detail="; ".join(errors), dir=exporters.write_blocked(out_base, name, errors, warnings))
