@@ -1,12 +1,12 @@
 # YouTube Shorts Agent
 
-This repository owns Shorts script generation and orchestration. Product research and product facts remain in `Swar-i-K/amazon-video-agent`; this agent reads those files as inputs and does not commit changes to that repository.
+This repository owns Shorts script generation and orchestration. Product facts can come from either `Swar-i-K/amazon-video-agent/projects/` or `Swar-i-K/affiliate-control-center/projects/`; the selected source is read-only during a Shorts run.
 
 ## What it does
 
-1. You select a project folder from `amazon-video-agent/projects/`.
-2. The workflow checks out the source project and fetches only its required Git LFS media.
-3. It copies the selected `facts.yaml` files and project configuration into this workspace.
+1. You select a project folder from `amazon-video-agent/projects/` or `affiliate-control-center/projects/` and choose the source repository.
+2. The workflow checks out both source repositories, resolves the selected project, and fetches only that project's required Git LFS media.
+3. It copies the selected project and its referenced product folders into the Shorts workspace and the temporary video-agent render workspace.
 4. `scriptgen.py` creates the Shorts narration using only the supplied product facts.
 5. Deterministic checks validate product names, exact fact references, product coverage, product order, the single final CTA, and the 30-second maximum.
 6. `render_shorts.py` hands the approved script to the connected video-agent renderer through its Python package. The adapter uses an in-memory configuration and suppresses the renderer's stock outro, end card, and ranked-list product-links recap. Brief per-product callout panels remain; duplicate rank chips and the final link-promo recap are suppressed, and the panel disappears when the footage begins. It does not edit or push files to `amazon-video-agent`.
@@ -28,7 +28,7 @@ If all products and their minimum fact coverage cannot fit within 30 seconds, th
 
 ## Product facts
 
-The source of truth is the selected product's `facts.yaml` in `amazon-video-agent`. The Shorts agent uses:
+The source of truth is each selected product's `facts.yaml` in the chosen repository. The Shorts agent uses the same project reader for both sources:
 
 - Product name, brand and category.
 - Manufacturer claims and verified specifications.
@@ -54,8 +54,9 @@ The workflow uses the selected voice provider. Edge voices do not require a prov
 
 1. Open the **Actions** tab in `youtube-affiliate-agent`.
 2. Select **YouTube Shorts Agent** → **Run workflow**.
-3. Enter the exact project folder name from `amazon-video-agent/projects/` (an ASIN or comparison/list folder).
-4. Choose the visual template and voice.
+3. Choose **Project source**: `affiliate-control-center` or `amazon-video-agent`. `Auto` checks both and prefers `amazon-video-agent` when the same folder exists in both.
+4. Enter the exact project folder name from that repository's `projects/` directory (an ASIN or comparison/list folder).
+5. Choose the visual template and voice.
 5. Approve usage-billed voice options only if you intend to use them.
 6. Run the workflow and download the `shorts-package` artifact.
 
@@ -67,9 +68,10 @@ YouTube may not make URLs in Shorts descriptions or comments clickable. The pinn
 
 ## Repository boundaries
 
-- `youtube-affiliate-agent` owns Shorts prompts, script generation, validation, workflow orchestration, and the renderer adapter.
-- `amazon-video-agent` remains the product-facts source and rendering library.
-- The workflow checks out `amazon-video-agent` read-only, copies only the selected project and its required product folders, and never commits changes to it.
+- `youtube-affiliate-agent` owns Shorts prompts, script generation, workflow orchestration, source staging, and the renderer adapter.
+- `amazon-video-agent` remains the rendering library and one supported product-facts source.
+- `affiliate-control-center` is an additional supported project/facts source.
+- Both source repositories are checked out read-only. Only the selected project and its referenced product folders are copied into the temporary Shorts/render workspaces; neither source repository is modified.
 - The existing long-form `script.md` files remain untouched. Shorts are rendered from the YouTube agent's generated script in a temporary workspace.
 
 ## References
