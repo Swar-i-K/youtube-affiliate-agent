@@ -750,6 +750,31 @@ def test_ranked_list_shorts_preserves_all_products_and_order_under_30_seconds():
     assert script["estimated_minutes"] <= 0.5
 
 
+def test_shorts_cleanup_preserves_product_narration_when_cta_is_embedded():
+    root = make_repo(with_compare=False)
+    p = proj.load_project(root, "B0TEST0001")
+    mixed = seg(
+        "features",
+        "FrostGuard has a foam core that fits gaps up to 2 inches. The link is in the comments.",
+    )
+    kept = shorts_gen.enforce_shorts_cta([mixed], p)
+    assert len(kept) == 2
+    assert kept[0]["text"] == "FrostGuard has a foam core that fits gaps up to 2 inches."
+    assert kept[-1]["text"] == "The link is in the comments."
+
+
+def test_shorts_cleanup_removes_cta_only_segment_without_losing_other_lines():
+    root = make_repo(with_compare=False)
+    p = proj.load_project(root, "B0TEST0001")
+    narration = seg("features", "The adhesive strip needs no tools.")
+    cta_only = seg("features", "The link is in the comments.")
+    kept = shorts_gen.enforce_shorts_cta([narration, cta_only], p)
+    assert [x["text"] for x in kept] == [
+        "The adhesive strip needs no tools.",
+        "The link is in the comments.",
+    ]
+
+
 def test_shorts_quality_gate_rejects_cta_only_and_preserves_ordinary_like():
     root = make_repo(with_compare=False)
     p = proj.load_project(root, "B0TEST0001")
