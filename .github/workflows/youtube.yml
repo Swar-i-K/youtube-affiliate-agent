@@ -116,7 +116,6 @@ jobs:
 
       - name: Generate Shorts script and upload package
         env:
-          PROJECT: ${{ inputs.project }}
           LENGTH: shorts
         run: python main.py
 
