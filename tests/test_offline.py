@@ -515,7 +515,7 @@ class FakeShortsLLM:
                     "FrostGuard Under Door Draft Stopper 36 Inch has a foam core the brand says fits gaps up to 2 inches.",
                     "claim", kws=["door draft stopper"], p=1),
                 seg("features",
-                    "The listing says its adhesive strip needs no tools for installation.",
+                    "The listing says its adhesive strip needs no tools.",
                     "claim", p=1),
             ],
         }
@@ -588,7 +588,7 @@ def test_single_shorts_normalizes_valid_product_narration_sections():
 
 class ShortNameOnlyShortsLLM:
     def __call__(self, prompt, model, max_tokens, temperature=0.3):
-        assert "brand + core product reference" in prompt
+        assert "Use short_name when present" in prompt
         data = {
             "title": "Door Draft Stopper: FrostGuard Quick Look",
             "description_intro": "A concise door draft stopper overview based on product facts.",
@@ -603,7 +603,7 @@ class ShortNameOnlyShortsLLM:
                 },
                 {
                     **seg("features",
-                          "The listing says its adhesive strip needs no tools for installation.",
+                          "The listing says its adhesive strip needs no tools.",
                           "claim", p=1),
                     "fact_refs": ["Adhesive strip, no tools needed"],
                 },
@@ -618,7 +618,7 @@ def test_single_shorts_accepts_facts_yaml_short_name_without_full_product_name()
     assert summary["status"] == "success", summary
     script = json.loads((out / "B0TEST0001" / "script.json").read_text())
     narration = script["segments"][:-1]
-    assert narration[0]["text"].startswith("FrostGuard Under Door Draft Stopper.")
+    assert narration[0]["text"].startswith("FrostGuard:")
     assert "FrostGuard Under Door Draft Stopper 36 Inch" not in narration[0]["text"]
     assert script["segments"][-1]["text"] == "The link is in the comments."
 
@@ -653,7 +653,7 @@ class FakeListShortsLLM:
                 },
                 {
                     **seg("product_2",
-                          "FrostGuard Under Door Draft Stopper 36 Inch: FrostGuard claims foam fits 2-inch gaps; listing's tool-free adhesive.",
+                          "FrostGuard Under Door Draft Stopper 36 Inch: FrostGuard claims foam fits 2-inch gaps; listing says its adhesive strip needs no tools.",
                           "claim", prod="2"),
                     "fact_refs": ["Foam core fits gaps up to 2 inches", "Adhesive strip, no tools needed"],
                 },
@@ -689,7 +689,7 @@ def test_shorts_rejects_first_person_and_unattributed_claims():
     ctx = shorts_gen.build_context(p)
     raw = [
         seg("features", "I tested this foam core and it fits gaps up to 2 inches.", "handson", p=1),
-        seg("features", "The adhesive strip needs no tools for installation.", "claim", p=1),
+        seg("features", "The adhesive strip needs no tools.", "claim", p=1),
     ]
     raw[0]["fact_refs"] = ["Foam core fits gaps up to 2 inches"]
     raw[1]["fact_refs"] = ["Adhesive strip, no tools needed"]
@@ -697,7 +697,7 @@ def test_shorts_rejects_first_person_and_unattributed_claims():
     raw[2]["fact_refs"] = ["Foam core fits gaps up to 2 inches"]
     cleaned = shorts_gen.validate_segments(raw, p, ctx, cfg)
     assert any("first-person" in issue for issue in cleaned[0]["fix"])
-    assert not any("attributed" in issue for issue in cleaned[1]["fix"])
+    assert any("must be attributed" in issue for issue in cleaned[1]["fix"])
     assert any("Amazon mentions" in issue for issue in cleaned[2]["fix"])
 
 
@@ -818,47 +818,32 @@ def test_compare_script_md_is_read_by_the_real_video_agent():
 
 
 
-
-def test_shorts_does_not_require_or_match_fact_refs():
-    root = make_repo(with_compare=False)
-    p = proj.load_project(root, "B0TEST0001")
-    cfg = main.load_config(root / "config.yaml")
-    cfg["length"] = "shorts"
-    ctx = shorts_gen.build_context(p)
-    raw = [
-        seg("features", "FrostGuard Under Door Draft Stopper measures 36 inches and uses foam.", "spec", p=1),
-        seg("features", "Its adhesive strip needs no tools for installation.", "claim", p=1),
+def test_shorts_support_combines_multiple_facts_and_allows_natural_paraphrase():
+    facts = {
+        "product_name": "MARWOOD Under Door Draft Stopper",
+        "brand": "MARWOOD",
+        "short_name": "MARWOOD",
+    }
+    refs = [
+        "Grey dog design",
+        "Seals gaps under doors to help block drafts",
     ]
-    # Even an inaccurate optional ref must never reject otherwise valid narration.
-    raw[0]["fact_refs"] = ["unrelated reference that is not in facts.yaml"]
-    cleaned = shorts_gen.validate_segments(raw, p, ctx, cfg)
-    cleaned = shorts_gen.normalize_single_shorts_segments(cleaned, p)
-    assert all(not row["fix"] for row in cleaned)
-    assert shorts_gen.shorts_issues(cleaned, p) == []
-    assert cleaned[0]["fact_refs"] == ["unrelated reference that is not in facts.yaml"]
-    assert cleaned[1]["fact_refs"] == []
-    assert shorts_gen.spoken_product_name(p.facts) == "FrostGuard Under Door Draft Stopper"
+    assert shorts_gen.shorts_text_supported(
+        "MARWOOD under door draft stopper adds a cute grey dog while sealing the gap.",
+        refs,
+        facts,
+    )
 
 
-def test_shorts_narration_is_not_rejected_by_secondary_fact_matching():
-    root = make_repo(with_compare=False)
-    p = proj.load_project(root, "B0TEST0001")
-    cfg = main.load_config(root / "config.yaml")
-    cfg["length"] = "shorts"
-    ctx = shorts_gen.build_context(p)
-    raw = [
-        seg("features", "FrostGuard Under Door Draft Stopper is waterproof and measures 99 inches.", "spec", p=1),
-        seg("features", "Its adhesive strip is indestructible and needs no tools.", "claim", p=1),
-    ]
-    cleaned = shorts_gen.validate_segments(raw, p, ctx, cfg)
-    assert all(not row["fix"] for row in cleaned)
-    assert all(not any("facts do not support" in issue or "not in the facts" in issue or "absolute wording" in issue for issue in row["fix"] + row["warn"]) for row in cleaned)
+def test_shorts_support_still_rejects_unsubstantiated_product_claims():
+    facts = {"product_name": "MARWOOD Under Door Draft Stopper", "short_name": "MARWOOD"}
+    refs = ["Grey dog design", "Seals gaps under doors"]
+    assert not shorts_gen.shorts_text_supported(
+        "MARWOOD has a waterproof antibacterial coating.",
+        refs,
+        facts,
+    )
 
-    assert shorts_gen.spoken_product_name({
-        "brand": "Sunolga",
-        "short_name": "Sunolga Cat Draft Stopper",
-        "product_name": "Sunolga Door Draft Stopper Blocks Hot and Cold Air, 38 Inch",
-    }) == "Sunolga Cat Draft Stopper"
 
 def test_shorts_renderer_adds_missing_timing_config_safely():
     import render_shorts
@@ -872,74 +857,17 @@ def test_shorts_renderer_adds_missing_timing_config_safely():
     }
 
 
-
-
-
-def test_shorts_cta_is_removed_before_product_evidence_validation():
-    root = make_repo(with_compare=False)
-    p = proj.load_project(root, "B0TEST0001")
-    cfg = main.load_config(root / "config.yaml")
-    cfg["length"] = "shorts"
-    ctx = shorts_gen.build_context(p)
-    raw = [
-        {
-            **seg("features", "FrostGuard: its material is foam.", "claim", p=1),
-            "fact_refs": ["Material: foam"],
-        },
-        seg("verdict", "The link is in the comments.", "general", p=1),
-    ]
-    cleaned = shorts_gen.validate_segments(raw, p, ctx, cfg)
-    assert len(cleaned) == 1
-    assert cleaned[0]["text"].startswith("FrostGuard:")
-    assert not any("manufacturer claims must be attributed" in issue for issue in cleaned[0]["fix"])
-
-
-def test_shorts_keywords_do_not_force_unsupported_phrases_into_narration():
-    ctx = {"usable": ["door draft stopper for pets"], "unusable": []}
-    segs = [{"id": "1", "text": "Sunolga Cat Draft Stopper blocks hot and cold air."}]
-    _, issues = shorts_gen.keyword_issues(
-        segs,
-        "Door Draft Stopper for Pets: Sunolga Cat Draft Stopper",
-        "A door draft stopper for pets search phrase, with a grey cat design.",
-        ctx,
-        {"length": "shorts", "keywords": {"secondary_max": 4}},
-    )
-    assert not any("narration" in issue for issue in issues)
-    assert not any("first 5 lines" in issue for issue in issues)
-
-
-def test_shorts_prompt_warns_against_pet_suitability_and_unattributed_claims():
-    facts = FACTS_A + '''
-notes: |
-  This is a household door draft stopper with a cat design, not a pet-training or pet-containment product.
-'''
-    root = make_repo(with_compare=False)
-    (root / "projects" / "B0TEST0001" / "facts.yaml").write_text(facts)
-    p = proj.load_project(root, "B0TEST0001")
-    cfg = copy.deepcopy(main.load_config(root / "config.yaml"))
-    cfg["length"] = "shorts"
-    ctx = shorts_gen.build_context(p)
-    prompt = shorts_gen.build_prompt(p, cfg, ctx, "", 45, 5)
-    assert "not a pet product or pet barrier" not in prompt
-    assert "keep that phrase in the title/description only" not in prompt
-    assert "No fact_refs are required" in prompt
-    assert "manufacturer claims directly from facts.yaml" in prompt
-    assert "do NOT force an exact keyword into spoken narration" in prompt
-
-
-def test_single_shorts_repairs_missing_spoken_name_without_fact_ref_gate():
-    root = make_repo(with_compare=False)
-    p = proj.load_project(root, "B0TEST0001")
-    segments = [{
-        "id": "1", "section": "features", "text": "The foam core fits gaps up to 2 inches.",
-        "fact_refs": [], "fix": [], "warn": [], "keywords": [], "asset_ids": [],
-        "source": "claim", "priority": 1, "visual": "", "onscreen": "", "product": "all",
-    }, {
-        "id": "2", "section": "features", "text": "It has an adhesive strip, so no tools are needed.",
-        "fact_refs": [], "fix": [], "warn": [], "keywords": [], "asset_ids": [],
-        "source": "claim", "priority": 1, "visual": "", "onscreen": "", "product": "all",
-    }]
-    fixed = shorts_gen.normalize_single_shorts_segments(segments, p)
-    assert fixed[0]["text"].startswith("FrostGuard Under Door Draft Stopper.")
-    assert fixed[0]["fact_refs"] == []
-    assert fixed[1]["fact_refs"] == []
+if __name__ == "__main__":
+    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
+    failed = 0
+    for name, fn in tests:
+        try:
+            fn()
+            print(f"PASS  {name}")
+        except Exception as e:  # noqa: BLE001
+            failed += 1
+            import traceback
+            print(f"FAIL  {name}: {e!r}")
+            traceback.print_exc()
+    print(f"\n{len(tests) - failed}/{len(tests)} passed")
+    sys.exit(1 if failed else 0)
