@@ -55,15 +55,16 @@ jobs:
           assert staging.get("id") == "prepare-source", "Source resolution must expose a step output"
           assert "project_sources.py" in staging.get("run", ""), "Workflow must use the shared project stager"
           generate = next(step for step in steps if "Generate Shorts script" in step.get("name", ""))
-          assert generate.get("env", {}).get("PROJECT") == "${{ steps.prepare-source.outputs.project }}"
+          expected_project_output = "$" + "{{ steps.prepare-source.outputs.project }}"
+          assert generate.get("env", {}).get("PROJECT") == expected_project_output
           local_project = next(step for step in steps if "Prepare a private local Shorts render project" in step.get("name", ""))
-          assert local_project.get("env", {}).get("PROJECT") == "${{ steps.prepare-source.outputs.project }}"
+          assert local_project.get("env", {}).get("PROJECT") == expected_project_output
           assert any("Configure the local renderer for clean Shorts output" in name for name in names), "Missing local Shorts renderer configuration"
           configure = next(step["run"] for step in steps if "Configure the local renderer for clean Shorts output" in step.get("name", ""))
           assert '["intro"] = False' in configure and '["outro"] = False' in configure
           assert '["mode"] = "description_only"' in configure, "Affiliate disclosure must stay out of the video"
           render = next(step for step in steps if "Render Shorts locally" in step.get("name", ""))
-          assert render.get("env", {}).get("PROJECT") == "${{ steps.prepare-source.outputs.project }}"
+          assert render.get("env", {}).get("PROJECT") == expected_project_output
           assert render.get("env", {}).get("SHORTS_FORMAT") == "true", "Shorts renderer needs its vertical Shorts mode"
           assert "render_shorts.py" in render["run"], "Workflow must use the isolated Shorts renderer adapter"
           adapter = open("render_shorts.py", encoding="utf-8").read()
