@@ -45,7 +45,14 @@ jobs:
               assert isinstance(data, dict) and "jobs" in data, path
           youtube = yaml.load(open(".github/workflows/youtube.yml", encoding="utf-8"), Loader=yaml.BaseLoader)
           assert "workflow_dispatch" in youtube.get("on", {}), "Shorts workflow must remain manually runnable"
+          dispatch_inputs = youtube["on"]["workflow_dispatch"]["inputs"]
+          assert "project_source" in dispatch_inputs, "Shorts workflow must expose the source repository"
+          assert set(dispatch_inputs["project_source"]["options"]) == {"auto", "amazon-video-agent", "affiliate-control-center"}
           steps = youtube["jobs"]["create-shorts"]["steps"]
+          names = [step.get("name", "") for step in steps]
+          assert any("Checkout Affiliate Control Center" in name for name in names), "Missing affiliate-control-center checkout"
+          staging = next(step for step in steps if "Prepare project from the selected source repository" in step.get("name", ""))
+          assert "project_sources.py" in staging.get("run", ""), "Workflow must use the shared project stager"
           names = [step.get("name", "") for step in steps]
           assert any("Configure the local renderer for clean Shorts output" in name for name in names), "Missing local Shorts renderer configuration"
           configure = next(step["run"] for step in steps if "Configure the local renderer for clean Shorts output" in step.get("name", ""))
@@ -69,3 +76,6 @@ jobs:
 
       - name: Run offline tests
         run: python tests/test_offline.py
+
+      - name: Test dual-repository project staging
+        run: python -m unittest discover -s tests -p "test_project_sources.py" -v
