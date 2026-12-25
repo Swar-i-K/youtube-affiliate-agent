@@ -56,11 +56,12 @@ class ProjectSourceTests(unittest.TestCase):
         write_product(self.video_root / "projects", "B0TEST0001", "OldVideoAgent")
         write_product(self.control_root / "projects", "B0TEST0001", "ControlFirst")
         write_product(self.control_root / "projects", "B0TEST0002", "ControlSecond")
+        write_product(self.control_root / "projects", "B0TEST0003", "ControlThird")
 
         project_folder = self.control_root / "projects" / "5-Heated-Coffee-Mugs"
         project_folder.mkdir()
         (project_folder / "list.yaml").write_text(
-            "title: Test list\nproducts:\n  - id: B0TEST0002\n  - id: B0TEST0001\n"
+            "title: Test list\nproducts:\n  - id: B0TEST0002\n  - id: B0TEST0003\n  - id: B0TEST0001\n"
             "order: ascending\n",
             encoding="utf-8",
         )
@@ -76,7 +77,7 @@ class ProjectSourceTests(unittest.TestCase):
 
         self.assertEqual(result["source"], "affiliate-control-center")
         self.assertEqual(result["project"], "5-Heated-Coffee-Mugs")
-        self.assertEqual(result["linked_products"], ["B0TEST0002", "B0TEST0001"])
+        self.assertEqual(result["linked_products"], ["B0TEST0002", "B0TEST0003", "B0TEST0001"])
 
         # Script-generation and renderer workspaces both receive the selected
         # source's project files and all linked product folders.
@@ -87,6 +88,7 @@ class ProjectSourceTests(unittest.TestCase):
             self.assertTrue((projects_root / "5-Heated-Coffee-Mugs" / "list.yaml").is_file())
             self.assertTrue((projects_root / "B0TEST0001" / "facts.yaml").is_file())
             self.assertTrue((projects_root / "B0TEST0002" / "facts.yaml").is_file())
+            self.assertTrue((projects_root / "B0TEST0003" / "facts.yaml").is_file())
             self.assertEqual(
                 (projects_root / "B0TEST0001" / "assets" / "product-image-01.jpg").read_bytes(),
                 b"ControlFirst-image",
@@ -96,7 +98,7 @@ class ProjectSourceTests(unittest.TestCase):
         # existing project reader; no new facts validator is applied here.
         loaded = proj.load_project(self.shorts_root, "5-heated-coffee-mugs")
         self.assertEqual(loaded.name, "5-Heated-Coffee-Mugs")
-        self.assertEqual([item.name for item in loaded.products], ["B0TEST0002", "B0TEST0001"])
+        self.assertEqual([item.name for item in loaded.products], ["B0TEST0002", "B0TEST0003", "B0TEST0001"])
         errors, _warnings = proj.validate(loaded)
         self.assertEqual(errors, [])
 
