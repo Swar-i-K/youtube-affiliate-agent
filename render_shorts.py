@@ -13,10 +13,23 @@ from argparse import Namespace
 from pathlib import Path
 
 
-def _apply_shorts_timing(cfg: dict) -> dict:
-    """Apply Shorts timing overrides even when the upstream config omits timing."""
-    cfg.setdefault("timing", {}).update(
-        {"lead_in": 0.20, "tail": 2.00, "pause_sentence": 0.12, "pause_section": 0.04}
+def _apply_shorts_timing(cfg: dict, shorts_timing: dict | None = None) -> dict:
+    """Map the Shorts timing config into the fields actually consumed by the video renderer."""
+    timing = shorts_timing or {}
+    length = cfg.setdefault("length", {})
+    voice = cfg.setdefault("voice", {})
+    length.update(
+        {
+            "wpm": timing.get("wpm", length.get("wpm", 155)),
+            "lead_in": timing.get("lead_in", 0.20),
+            "tail": timing.get("tail", 2.00),
+        }
+    )
+    voice.update(
+        {
+            "pause_sentence": timing.get("pause_sentence", 0.12),
+            "pause_section": timing.get("pause_section", 0.04),
+        }
     )
     return cfg
 
@@ -64,7 +77,10 @@ def main() -> None:
     cfg["cta"]["outro"] = False
     cfg["disclosure"]["mode"] = "description_only"
     cfg["length"].update({"min_minutes": 0.10, "max_minutes": 0.50, "target_minutes": 0.42})
-    _apply_shorts_timing(cfg)
+    import yaml
+
+    shorts_config = yaml.safe_load((root / "config.yaml").read_text(encoding="utf-8")) or {}
+    _apply_shorts_timing(cfg, shorts_config.get("timing") or {})
 
     script = cli.S.md_to_script(script_path.read_text(encoding="utf-8"))
     cta = "The link is in the comments." if project.compare is None else "The links are in the comments."
