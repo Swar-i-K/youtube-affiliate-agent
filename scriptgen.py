@@ -277,22 +277,61 @@ def shorts_issues(segs: list, project) -> list:
     return issues
 
 
+def extract_model_segments(raw: dict) -> list:
+    """Read common segment-array keys without silently treating a valid JSON object as an empty script."""
+    if isinstance(raw, list):
+        return raw
+    if not isinstance(raw, dict):
+        return []
+    for key in ("segments", "narration_segments", "narration", "lines", "script_segments"):
+        value = raw.get(key)
+        if isinstance(value, list):
+            return value
+    return []
+
+
+def model_segment_diagnostic(raw: dict) -> str:
+    """Describe the response shape without logging or exposing full narration text."""
+    if not isinstance(raw, dict):
+        return f"response_type={type(raw).__name__}"
+    keys = sorted(str(k) for k in raw.keys())
+    segment_key = next((k for k in ("segments", "narration_segments", "narration", "lines", "script_segments")
+                        if isinstance(raw.get(k), list)), None)
+    if segment_key is None:
+        value = raw.get("segments")
+        return f"top_level_keys={keys}, segments_type={type(value).__name__}"
+    rows = raw[segment_key]
+    labels = sorted({
+        str(row.get("section", "<missing>")).strip().lower()
+        for row in rows if isinstance(row, dict)
+    })
+    text_fields = sorted({
+        key for row in rows if isinstance(row, dict)
+        for key in ("text", "narration", "voiceover", "line", "sentence")
+        if isinstance(row.get(key), str) and row.get(key).strip()
+    })
+    return (f"top_level_keys={keys}, segment_key={segment_key}, segment_count={len(rows)}, "
+            f"section_labels={labels}, text_fields={text_fields}")
+
+
 def validate_segments(raw: list, project, ctx: dict, cfg: dict) -> list:
     """Clean every line and attach x["fix"] (must be repaired or dropped) and x["warn"] (shown to the creator)."""
     order = {x: i for i, x in enumerate(section_list(project))}
     v = cfg["voice"]
     segs = []
     for s in raw or []:
+        if isinstance(s, str):
+            s = {"text": s}
         if not isinstance(s, dict):
             continue
         section = str(s.get("section", "")).strip().lower()
-        text = rules.clean_text(str(s.get("text", "")))
-        # Single-product Shorts use one canonical narration section. Models sometimes
-        # label fact-backed product lines "overview" or "who_for"; normalize those
-        # valid labels instead of silently deleting the product narration at cleanup.
-        if cfg.get("length") == "shorts" and project.kind == "single" and section in {
-            "hook", "context", "overview", "features", "in_use", "limits", "who_for", "who_skip"
-        }:
+        text_value = next((s.get(key) for key in ("text", "narration", "voiceover", "line", "sentence")
+                           if isinstance(s.get(key), str) and s.get(key).strip()), "")
+        text = rules.clean_text(text_value)
+        # In a single-product Short, every spoken product line belongs in the
+        # one canonical features section. Do not discard narration because the
+        # model used an unexpected section label or omitted that metadata field.
+        if cfg.get("length") == "shorts" and project.kind == "single" and text:
             section = "features"
         if section not in order or not text:
             continue
@@ -592,7 +631,8 @@ def make_script(project, cfg: dict, style_text: str) -> dict:
     notes = []
     prompt = build_prompt(project, cfg, ctx, style_text, n_words, n_lines)
     raw = _ask(prompt, cfg)
-    segs = validate_segments(raw.get("segments"), project, ctx, cfg)
+    raw_segments = extract_model_segments(raw)
+    segs = validate_segments(raw_segments, project, ctx, cfg)
     title = rules.clean_text(str(raw.get("title", "")))
     intro = rules.clean_text(str(raw.get("description_intro", "")))
 
@@ -625,8 +665,16 @@ def make_script(project, cfg: dict, style_text: str) -> dict:
                   f"Preserve the scope and qualifications in the supplied facts. Manufacturer claims in facts.yaml do not need repetitive spoken attribution. "
                   f"Return the COMPLETE corrected JSON:\\n- {feedback}\\n")
         try:
+            if cfg.get("length") == "shorts" and project.kind == "single" and not segs:
+                repair += (
+                    "\\nCRITICAL SCHEMA RECOVERY: the previous response supplied no usable narration segments. "
+                    "Return a non-empty JSON array under the exact top-level key \\"segments\\". "
+                    "Each item must be an object with exact keys \\"section\\": \\"features\\" and \\"text\\": \\"spoken product narration\\". "
+                    "The first line must begin with the product short_name from facts.yaml. "
+                    "Do not return an empty array, prose, markdown, or a CTA-only script.\\n"
+                )
             repaired = _ask(repair, cfg, 0.2)
-            repaired_segs = validate_segments(repaired.get("segments"), project, ctx, cfg)
+            repaired_segs = validate_segments(extract_model_segments(repaired), project, ctx, cfg)
             if repaired_segs and validation_score(repaired_segs) < validation_score(segs):
                 raw, segs = repaired, repaired_segs
                 title = rules.clean_text(str(raw.get("title", ""))) or title
@@ -657,7 +705,8 @@ def make_script(project, cfg: dict, style_text: str) -> dict:
                     f"{x['text'][:100]!r} => {', '.join(reason for reason in (x.get('why') or []) if reason) or 'line was flagged for removal but no validator reason was recorded'}"
                     for x in dropped
                 ]
-                detail += ". Rejected narration diagnostics: " + (" | ".join(rejected) if rejected else "model returned no usable narration segments")
+                detail += ". Rejected narration diagnostics: " + (" | ".join(rejected) if rejected else "no valid spoken product line remained")
+                detail += ". Model-output diagnostics: " + model_segment_diagnostic(raw)
             raise RuntimeError("Shorts quality gate failed after cleanup: " + detail + ". No incomplete script was exported.")
     if not segs:
         raise RuntimeError("no usable lines were left after the checks")
