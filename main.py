@@ -60,7 +60,7 @@ def run(root: Path = ROOT, cfg: dict | None = None, only: str | None = None, out
     style_path = root / cfg["voice"]["style_file"]
     style_text = style_path.read_text(encoding="utf-8") if style_path.exists() else ""
 
-    names = proj.list_projects(root) if only.lower() in ("", "all") else [only.upper()]
+    names = proj.list_projects(root) if only.lower() in ("", "all") else [only]
     if not names:
         print("No projects found: put facts.yaml or compare.yaml folders in projects/.")
         return {"status": "failed: no projects", "results": []}
@@ -70,6 +70,7 @@ def run(root: Path = ROOT, cfg: dict | None = None, only: str | None = None, out
         r = {"project": name}
         try:
             p = proj.load_project(root, name)
+            r["project"] = p.name
             errors, warnings = proj.validate(p)
             if errors:
                 r.update(status="blocked", detail="; ".join(errors), dir=exporters.write_blocked(out_base, name, errors, warnings))
