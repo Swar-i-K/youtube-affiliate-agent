@@ -109,6 +109,7 @@ jobs:
           pip install -r video-agent/requirements.txt
 
       - name: Prepare project from the selected source repository
+        id: prepare-source
         env:
           PROJECT: ${{ inputs.project }}
           PROJECT_SOURCE: ${{ inputs.project_source }}
@@ -116,10 +117,13 @@ jobs:
 
       - name: Generate Shorts script and upload package
         env:
+          PROJECT: ${{ steps.prepare-source.outputs.project }}
           LENGTH: shorts
         run: python main.py
 
       - name: Prepare a private local Shorts render project
+        env:
+          PROJECT: ${{ steps.prepare-source.outputs.project }}
         shell: bash
         run: |
           set -euo pipefail
@@ -183,6 +187,7 @@ jobs:
       - name: Render Shorts locally with public video-agent code
         shell: bash
         env:
+          PROJECT: ${{ steps.prepare-source.outputs.project }}
           SHORTS_FORMAT: "true"
           INWORLD_ALLOW_PAID_TTS: ${{ inputs.allow_inworld_paid_tts }}
           OPENROUTER_ALLOW_PAID_TTS: ${{ inputs.allow_paid_tts }}
