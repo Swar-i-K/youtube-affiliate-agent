@@ -19,13 +19,14 @@ llm:
   model: "openai/gpt-oss-120b"
   max_tokens: 6000
 
-# Keep these in sync with the video agent's config.yaml (they are used to estimate the video length).
+# Canonical Shorts timing. The generator estimator and render adapter both read these values.
+# Keep narration + pauses + lead-in + tail within the strict 30-second video budget.
 timing:
   wpm: 155
-  pause_sentence: 0.40
-  pause_section: 0.75
-  lead_in: 0.8
-  tail: 4.0
+  pause_sentence: 0.12
+  pause_section: 0.04
+  lead_in: 0.20
+  tail: 2.00
   outro_words: 22        # the sign-off line the video agent adds automatically
   disclosure_mode: description_only   # full | on_screen | description_only  (same setting as the video agent)
   disclosure_words: 24   # only counted when disclosure_mode is full
