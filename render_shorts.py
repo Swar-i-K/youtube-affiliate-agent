@@ -33,6 +33,28 @@ def _apply_shorts_timing(cfg: dict, shorts_timing: dict | None = None) -> dict:
     )
     return cfg
 
+def _build_render_args(project_name: str, template: str, voice: str) -> Namespace:
+    """Use the saved selection and local prescan without remote vision-provider calls."""
+    return Namespace(
+        asin=project_name,
+        length="shorts",
+        template=template,
+        voice=voice,
+        width=1080,
+        height=1920,
+        fps=None,
+        crf=None,
+        # The video agent's local prescan and selection.json remain active. Remote
+        # vision screening is deliberately skipped for Shorts so provider quotas or
+        # outages cannot consume the entire 30-minute render job.
+        no_vision=True,
+        reselect=False,
+        all_assets=False,
+        max_seconds=None,
+        no_length_check=False,
+        cmd="render",
+    )
+
 
 def main() -> None:
     root = Path(__file__).resolve().parent
@@ -51,21 +73,10 @@ def main() -> None:
     if not script_path.is_file():
         raise SystemExit(f"Generated Shorts script is missing: {script_path}")
 
-    args = Namespace(
-        asin=project_name,
-        length="shorts",
-        template=os.environ.get("TEMPLATE", "best"),
-        voice=os.environ.get("VOICE", "inworld_female"),
-        width=1080,
-        height=1920,
-        fps=None,
-        crf=None,
-        no_vision=False,
-        reselect=False,
-        all_assets=False,
-        max_seconds=None,
-        no_length_check=False,
-        cmd="render",
+    args = _build_render_args(
+        project_name,
+        os.environ.get("TEMPLATE", "best"),
+        os.environ.get("VOICE", "inworld_female"),
     )
 
     # _prep loads the renderer's own project/facts/assets and applies its normal checks.
