@@ -33,6 +33,15 @@ def _apply_shorts_timing(cfg: dict, shorts_timing: dict | None = None) -> dict:
     )
     return cfg
 
+def _apply_shorts_voice_rate(cfg: dict, voice_key: str) -> dict:
+    """Speed up the selected Edge male voice for Shorts only."""
+    voice_options = cfg.get("voice", {}).get("options", {})
+    selected = voice_options.get(voice_key)
+    if voice_key == "edge_male" and isinstance(selected, dict) and selected.get("provider") == "edge":
+        selected["rate"] = "+20%"
+    return cfg
+
+
 def _build_render_args(project_name: str, template: str, voice: str) -> Namespace:
     """Use the saved selection and local prescan without remote vision-provider calls."""
     return Namespace(
@@ -92,6 +101,7 @@ def main() -> None:
 
     shorts_config = yaml.safe_load((root / "config.yaml").read_text(encoding="utf-8")) or {}
     _apply_shorts_timing(cfg, shorts_config.get("shorts_timing") or {})
+    _apply_shorts_voice_rate(cfg, args.voice)
 
     script = cli.S.md_to_script(script_path.read_text(encoding="utf-8"))
     cta = "The link is in the comments." if project.compare is None else "The links are in the comments."
