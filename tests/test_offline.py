@@ -924,6 +924,65 @@ use_cases: [air purifier for home, air purifier for dust, air purifier for bedro
     assert shorts_gen.shorts_issues(cleaned, p) == []
 
 
+
+def test_openai_tts_retry_error_reports_last_http_status_and_body():
+    import os
+    import sys
+    from pathlib import Path
+
+    source = Path(__file__).resolve().parents[1] / "src" / "amazon-ad-agent"
+    assert source.exists(), "connected video-agent checkout is required for this compatibility test"
+    sys.path.insert(0, str(source))
+    try:
+        from adagent import tts
+        original_post = tts.requests.post
+        original_sleep = tts.time.sleep
+        original_key = os.environ.get("OPENAI_API_KEY")
+        calls = []
+
+        class Response:
+            status_code = 429
+            text = '{"error":{"type":"rate_limit_error","message":"Rate limit reached"}}'
+            headers = {"Retry-After": "0"}
+
+        def fake_post(*args, **kwargs):
+            calls.append(kwargs)
+            return Response()
+
+        try:
+            os.environ["OPENAI_API_KEY"] = "test-key"
+            tts.requests.post = fake_post
+            tts.time.sleep = lambda _seconds: None
+            with tempfile.TemporaryDirectory() as tmp:
+                output = Path(tmp) / "line.mp3"
+                try:
+                    tts._synth_openai(
+                        {"voice": {"openai": {"model": "gpt-4o-mini-tts"}}},
+                        {"voice": "onyx"},
+                        "A short test line.",
+                        output,
+                        "",
+                        "",
+                    )
+                    raise AssertionError("five transient failures should raise")
+                except RuntimeError as exc:
+                    message = str(exc)
+                    assert "Last HTTP status: 429" in message, message
+                    assert "rate_limit_error" in message, message
+                    assert "usage limits" in message, message
+            assert len(calls) == 5, len(calls)
+        finally:
+            tts.requests.post = original_post
+            tts.time.sleep = original_sleep
+            if original_key is None:
+                os.environ.pop("OPENAI_API_KEY", None)
+            else:
+                os.environ["OPENAI_API_KEY"] = original_key
+    finally:
+        sys.path.remove(str(source))
+
+
+
 def test_shorts_renderer_skips_remote_vision_provider_calls():
     import render_shorts
 
