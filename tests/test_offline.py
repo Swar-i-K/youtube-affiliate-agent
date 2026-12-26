@@ -934,6 +934,29 @@ def test_shorts_renderer_skips_remote_vision_provider_calls():
     assert args.cmd == "render"
 
 
+def test_shorts_renderer_speeds_up_only_selected_edge_male_voice():
+    import render_shorts
+
+    cfg = {
+        "voice": {
+            "options": {
+                "edge_male": {"provider": "edge", "voice": "en-US-AndrewMultilingualNeural"},
+                "edge_male_2": {"provider": "edge", "voice": "en-US-BrianMultilingualNeural"},
+                "inworld_male": {"provider": "inworld", "voice_id": "Dennis"},
+            }
+        }
+    }
+    render_shorts._apply_shorts_voice_rate(cfg, "edge_male")
+    assert cfg["voice"]["options"]["edge_male"]["rate"] == "+20%"
+    assert "rate" not in cfg["voice"]["options"]["edge_male_2"]
+    assert "rate" not in cfg["voice"]["options"]["inworld_male"]
+
+    # Other selected voices must not be modified.
+    render_shorts._apply_shorts_voice_rate(cfg, "edge_male_2")
+    assert "rate" not in cfg["voice"]["options"]["edge_male_2"]
+
+
+
 def test_shorts_renderer_maps_shorts_timing_to_video_agent_fields():
     import render_shorts
 
